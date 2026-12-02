@@ -35,7 +35,10 @@ const slackServer = http
   .listen(54390)
 
 // --------------------------------------------------------- låtsas-Google ---
-const inH = (h) => new Date(Date.now() + h * 3_600_000).toISOString()
+// Fasta tider (hela minuter), som i en riktig kalender.
+const T0 = Math.floor(Date.now() / 60_000) * 60_000
+const inH = (h) => new Date(T0 + h * 3_600_000).toISOString()
+const CREATED = new Date().toISOString()
 const google = { token: 0, events: 0, auth: [] }
 const googleServer = http
   .createServer((req, res) => {
@@ -55,9 +58,9 @@ const googleServer = http
         JSON.stringify({
           summary: "Max",
           items: [
-            { id: "g-new", summary: "Demo med Gymkedjan", created: new Date().toISOString(), start: { dateTime: inH(3) }, end: { dateTime: inH(3.5) }, hangoutLink: "https://meet.google.com/abc-defg-hij", attendees: [{ self: true, responseStatus: "accepted" }, {}] },
+            { id: "g-new", summary: "Demo med Gymkedjan", created: CREATED, start: { dateTime: inH(3) }, end: { dateTime: inH(3.5) }, hangoutLink: "https://meet.google.com/abc-defg-hij", attendees: [{ self: true, responseStatus: "accepted" }, {}] },
             { id: "g-old", summary: "Gammalt möte", created: "2026-01-01T00:00:00Z", start: { dateTime: inH(5) } },
-            { id: "g-cancel", status: "cancelled", summary: "Inställt", created: new Date().toISOString(), start: { dateTime: inH(4) } },
+            { id: "g-cancel", status: "cancelled", summary: "Inställt", created: CREATED, start: { dateTime: inH(4) } },
           ],
         })
       )
