@@ -12,8 +12,10 @@ och inga e-postadresser eller telefonnummer skickas till Slack.
 
 1. Gå till <https://api.slack.com/apps> → **Create New App** → **From a manifest**.
 2. Välj workspacet och klistra in [`dev-helper.yml`](dev-helper.yml). Skapa.
-3. **Incoming Webhooks** → **Add New Webhook to Workspace** → välj `#dev`. Kopiera adressen
-   (`https://hooks.slack.com/services/…`). Den är hemlig.
+3. Klicka på appen → vänstermenyn **Features → Incoming Webhooks** → slå på
+   **Activate Incoming Webhooks** (uppe till höger) → längst ner **Add New Webhook** → välj `#dev`
+   → **Allow**. Kopiera adressen under "Webhook URL" (`https://hooks.slack.com/services/…`). Den är hemlig.
+   Står det "Request to Install" måste en Slack-admin godkänna appen först.
 4. Gör samma sak med [`coavira-moten.yml`](coavira-moten.yml) och kanalen `#möten`.
 5. Lägg gärna till en ikon under **Basic Information → Display Information**.
 
