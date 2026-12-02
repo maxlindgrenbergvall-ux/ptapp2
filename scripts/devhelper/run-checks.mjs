@@ -4,7 +4,7 @@
 //   1. npm audit – kända sårbarheter (high/critical) i paketen appen kör med
 //   2. hemligheter – nycklar eller .env-filer i repot
 //   3. RLS och databasregler – hela scripts/test-db.sh mot en lokal Postgres
-//   4. typkontroll – tsc
+//   4. typkontroll – next typegen + tsc
 //   5. den publika sajten – headers, TLS, adminpanelen, SPF/DMARC/DKIM (passivt)
 import { spawnSync } from "node:child_process"
 import { writeFileSync } from "node:fs"
@@ -63,6 +63,9 @@ async function main() {
     add("RLS och databasregler", s.passed ? "pass" : "fail", s.passed ? `${s.ok} kontroller` : (s.fail ?? `avslutades med kod ${db.code}`))
   }
 
+  // PageProps/LayoutProps m.fl. genereras av Next (.next/types) – i CI finns inget bygge.
+  const typegen = run("npx", ["next", "typegen"])
+  if (typegen.code !== 0) console.log(typegen.out.slice(-800))
   const tsc = run("npx", ["tsc", "--noEmit", "-p", "."])
   add("Typkontroll", tsc.code === 0 ? "pass" : "fail", tsc.code === 0 ? null : tsc.out.split("\n").find((l) => l.includes("error")) ?? "fel")
 
