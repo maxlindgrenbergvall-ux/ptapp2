@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation"
 import * as React from "react"
 
 import { BrandMark } from "@/components/brand"
+import { SecurityBanner } from "@/components/crm/security-banner"
 import { BRAND } from "@/lib/brand"
 
 /**
@@ -60,6 +61,7 @@ export function AdminShell({ demo, children }: { demo: boolean; children: React.
           )}
         </div>
       </header>
+      <SecurityBanner />
       <main className="page-enter mx-auto max-w-[1400px] px-4 py-6 sm:px-6 sm:py-8">{children}</main>
     </div>
   )

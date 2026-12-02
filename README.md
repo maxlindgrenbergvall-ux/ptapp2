@@ -585,6 +585,40 @@ Varukorgen och köpdialogen visar *Serviceavgift (5 %)* eller *Serviceavgift (10
 - **Kontroll före inloggning:** appen kontrollerar igen innan webbläsaren öppnas, och visar annars ett vänligt fel med hänvisning till e-post och lösenord.
 - **Ingen uppkoppling:** går inställningarna inte att läsa visas båda knapparna som förut.
 
+## Nytt i v83: Slackbottar – Dev Helper och Coavira Möten
+
+Två Slackbottar till vårt workspace, var sin Slack-app med en inkommande webhook. Inställning steg för steg: [docs/slack/README.md](docs/slack/README.md).
+
+**Coavira Möten** (`#möten`)
+- 📅 Nya samtal i CRM:et (bokade eller ombokade) och nya möten i Google Kalender.
+- ☀️ "Dagens möten" varje vardag 07:30, med antalet möten i morgon.
+- ⏰ En påminnelse 15 minuter innan varje möte, med länk till videomötet eller leaden.
+- 🎉 En PT vi har bearbetat (finns i CRM:et) skapar konto. Leaden markeras som konverterad direkt, utan "Synka konverteringar". Okända PT:er annonseras också.
+- ✅ En PT blir aktiverad (Stripe och minst ett paket klart) och syns i Hitta PT.
+- Knappen "Öppna i CRM" öppnar leaden direkt (`/admin/leads?lead=<id>`).
+
+**Dev Helper** (`#dev`)
+- 🚀 Patchnoteringar när main uppdateras: ett nytt "Nytt i vNN"-avsnitt i README postas, annars commit-rubrikerna.
+- 🛡️ Säkerhetskontroll varje natt:
+  - `npm audit`
+  - hemligheter i repot
+  - RLS-testerna
+  - typkontroll
+  - passiva kontroller av sajten: headers, TLS, adminpanelen, SPF/DMARC/DKIM
+- Vid fel: Slack, ett GitHub-ärende (`security-check`) och en röd varning överst i adminpanelen tills det är grönt igen. Måndagar kommer en sammanfattning även när allt är grönt.
+
+**Hur det fungerar**
+- Databasen lägger händelser i `slack_outbox` med triggrar. `dedupe_key` gör att inget postas två gånger.
+- `GET /api/crm/slack/tick` (Bearer `CRON_SECRET`) körs var 10:e minut av GitHub Actions. Den skickar kön, planerar dagens möten och påminnelser och läser Google Kalender via ett tjänstkonto med enbart läsbehörighet.
+- Inga AI-anrop och inga betalda tjänster. Inga e-postadresser eller telefonnummer skickas till Slack.
+
+**Migration:** `supabase/migrations/20261206000000_v83_slack_bots.sql`
+
+**Tester:**
+- `supabase/tests/rls_v83.test.sql`
+- `NODE_OPTIONS=--conditions=react-server npx tsx --tsconfig tsconfig.json e2e/slack.unit.ts`
+- `node e2e/devhelper.unit.mjs`
+
 ## Nytt i v82: statistik, ekonomi och KPI:er i adminpanelen
 
 **Migration att köra:** `supabase/migrations/20261205000000_v82_admin_analytics.sql` (efter v81).

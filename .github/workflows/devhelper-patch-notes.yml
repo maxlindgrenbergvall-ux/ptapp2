@@ -1,0 +1,33 @@
+# Dev Helper (v83): patchnoteringar i Slack när main uppdateras.
+# Har en ny "## Nytt i vNN"-rubrik lagts till i README.md postas avsnittet,
+# annars commit-rubrikerna. Kräver repo-hemligheten SLACK_DEV_WEBHOOK_URL
+# (Settings → Secrets and variables → Actions). Utan den görs ingenting.
+name: Dev Helper – patchnoteringar
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devhelper-patch-notes
+  cancel-in-progress: false
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SLACK_DEV_WEBHOOK_URL: ${{ secrets.SLACK_DEV_WEBHOOK_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Posta i Slack
+        if: env.SLACK_DEV_WEBHOOK_URL != ''
+        run: node scripts/devhelper/patch-notes.mjs "${{ github.event.before }}" "${{ github.sha }}"

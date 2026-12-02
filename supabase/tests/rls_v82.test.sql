@@ -53,7 +53,7 @@ select test.eq(record_revenue_event(jsonb_build_object(
   'provider', 'revenuecat', 'external_id', 'rc_tx_1', 'kind', 'plus', 'event_type', 'INITIAL_PURCHASE',
   'user_id', test.uid('v82-plus@test.se'), 'product_id', 'coavira_plus_monthly', 'store', 'APP_STORE',
   'gross_sek', 49, 'store_fee_sek', 7.35, 'is_subscription', true, 'period_days', 30,
-  'period_end', now() + interval '20 days', 'occurred_at', now() - interval '10 days')), true, 'RevenueCat-köp sparas');
+  'period_end', now() + interval '30 days', 'occurred_at', now())), true, 'RevenueCat-köp sparas');
 select test.eq(record_revenue_event(jsonb_build_object('provider', 'revenuecat', 'external_id', 'rc_tx_1', 'event_type', 'INITIAL_PURCHASE', 'gross_sek', 49)),
   false, 'samma transaktion två gånger räknas en gång');
 select test.eq(record_revenue_event(jsonb_build_object('provider', 'revenuecat', 'external_id', 'rc_sandbox', 'kind', 'plus', 'event_type', 'INITIAL_PURCHASE',

@@ -1,0 +1,61 @@
+# Dev Helper (v83): säkerhetskontroller varje natt (och manuellt).
+#   npm audit, hemligheter i repot, RLS-/databastesterna mot en tom Postgres,
+#   typkontroll och passiva kontroller av den publika sajten (headers, TLS,
+#   adminpanelen, SPF/DMARC/DKIM). Inga attacker mot produktionen.
+# Vid fel: Slack (SLACK_DEV_WEBHOOK_URL), ett GitHub-ärende märkt
+# "security-check" och en röd varning i adminpanelen (SECURITY_REPORT_URL +
+# SECURITY_REPORT_SECRET). Grönt igen: ärendet stängs och varningen försvinner.
+# Måndagar postas en sammanfattning även när allt är grönt.
+name: Dev Helper – säkerhetskontroll
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: devhelper-security
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      GH_TOKEN: ${{ github.token }}
+      SLACK_DEV_WEBHOOK_URL: ${{ secrets.SLACK_DEV_WEBHOOK_URL }}
+      SECURITY_REPORT_URL: ${{ vars.SECURITY_REPORT_URL }}
+      SECURITY_REPORT_SECRET: ${{ secrets.SECURITY_REPORT_SECRET }}
+      SECURITY_CHECK_URLS: ${{ vars.SECURITY_CHECK_URLS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Postgres-klient
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client >/dev/null
+      - name: Kör kontrollerna
+        run: node scripts/devhelper/run-checks.mjs security-results.json
+      - name: Rapportera
+        if: always()
+        run: |
+          [ -f security-results.json ] || echo '{"status":"fail","checks":[{"name":"Körningen","status":"fail","detail":"kontrollerna kraschade"}]}' > security-results.json
+          node scripts/devhelper/report.mjs security-results.json

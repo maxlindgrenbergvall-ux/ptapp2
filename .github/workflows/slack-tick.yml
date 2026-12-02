@@ -1,0 +1,25 @@
+# Mötesboten (v83): anropar GET /api/crm/slack/tick var 10:e minut. Rutten
+# postar nya möten, dagens möten (vardagar 07:30), påminnelser 15 min innan
+# och PT:er från CRM:et som skapar konto. Inga tokens eller AI – bara ett anrop.
+# Kräver repo-variabeln SLACK_TICK_URL (t.ex. https://<crm-adressen>/api/crm/slack/tick)
+# och hemligheten CRON_SECRET (samma som på servern). Utan dem görs ingenting.
+name: Mötesboten
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      SLACK_TICK_URL: ${{ vars.SLACK_TICK_URL }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - name: Kör mötesboten
+        if: env.SLACK_TICK_URL != '' && env.CRON_SECRET != ''
+        run: curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$SLACK_TICK_URL"

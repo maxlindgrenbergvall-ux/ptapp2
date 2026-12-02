@@ -37,6 +37,19 @@ const RADERA = users["radera@test.se"]
 const TRASIG = "22222222-0000-4000-8000-00000000beef"
 const byId = Object.fromEntries(Object.values(users).map((u) => [u.id, u]))
 
+// v83: Slackbottarna.
+const v83 = { outbox: [], runs: [], leads: [] }
+function resetV83() {
+  v83.outbox = []
+  v83.runs = []
+  const inMin = (m) => new Date(Date.now() + m * 60_000).toISOString()
+  v83.leads = [
+    { id: "lead-soon", name: "Sanna Snart", gym: "SATS", city: "Malmö", meeting_at: inMin(10) },
+    { id: "lead-later", name: "Leo Senare", gym: null, city: "Lund", meeting_at: inMin(600) },
+  ]
+}
+resetV83()
+
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url")
 const token = (u) =>
   `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: u.id, role: "authenticated", aud: "authenticated", email: u.email, user_metadata: u.user_metadata, app_metadata: u.app_metadata, amr: u.amr ?? [{ method: "password", timestamp: 1 }], exp: Math.floor(Date.now() / 1000) + 3600, iat: Math.floor(Date.now() / 1000), session_id: "s1" })}.c2ln`
@@ -462,6 +475,50 @@ http.createServer(async (req, res) => {
       id: EV1, title: "PT-pass", start_time: at(2, 7), end_time: at(2, 8), status: "confirmed", kind: "session", mode: "onsite",
       location: "Gymmet", counterpart: "Elin Test", owner_name: "Sara Test", owner_role: "client", updated_at: new Date().toISOString(),
     }])
+  }
+  // ---- v83: Slackbottarna (servern med service role) – kön, CRM-samtal och säkerhetskörningar i minnet.
+  if (url.pathname === "/__v83") return send(200, v83)
+  if (url.pathname === "/__reset_v83") { resetV83(); return send(200, {}) }
+  if (req.headers.authorization === `Bearer ${SERVICE_KEY}`) {
+    const t = url.pathname.match(/^\/rest\/v1\/(rpc\/)?([a-z_]+)$/)
+    const val = (k) => (url.searchParams.get(k) ?? "").replace(/^[a-z]+\./, "")
+    if (t?.[1] && t[2] === "slack_enqueue") {
+      const p = JSON.parse(body || "{}")
+      if (!v83.outbox.some((r) => r.dedupe_key === p.p_key)) {
+        v83.outbox.push({ id: `ob-${v83.outbox.length + 1}`, bot: p.p_bot, kind: p.p_kind, dedupe_key: p.p_key, payload: p.p_payload ?? {}, created_at: new Date().toISOString(), sent_at: null, attempts: 0, last_error: null })
+      }
+      return send(200, null)
+    }
+    if (t?.[1] && t[2] === "record_security_check") {
+      const p = JSON.parse(body || "{}")
+      const prev = v83.runs.at(-1)?.status ?? null
+      v83.runs.push({ status: p.p_status, checks: p.p_checks, commit_sha: p.p_commit, run_url: p.p_run_url })
+      return send(200, prev)
+    }
+    if (!t?.[1] && t?.[2] === "crm_leads" && req.method === "GET" && url.searchParams.has("meeting_at")) {
+      const from = url.searchParams.getAll("meeting_at").find((v) => v.startsWith("gte."))?.slice(4)
+      const to = url.searchParams.getAll("meeting_at").find((v) => v.startsWith("lte."))?.slice(4)
+      return send(200, v83.leads.filter((l) => l.meeting_at && (!from || l.meeting_at >= from) && (!to || l.meeting_at <= to)))
+    }
+    if (!t?.[1] && t?.[2] === "slack_outbox") {
+      const inList = (v) => v.replace(/^(not\.)?in\.\(|\)$/g, "").split(",")
+      const botQ = url.searchParams.get("bot") ?? ""
+      const rows = v83.outbox.filter(
+        (r) =>
+          r.sent_at === null &&
+          r.attempts < Number(val("attempts") || 99) &&
+          (!botQ || (botQ.startsWith("not.") ? !inList(botQ).includes(r.bot) : inList(botQ).includes(r.bot)))
+      )
+      if (req.method === "HEAD" || (req.method === "GET" && (req.headers.prefer ?? "").includes("count=exact") && url.searchParams.get("select") === "id")) {
+        return send(200, req.method === "HEAD" ? undefined : [], { "content-range": `0-${Math.max(rows.length - 1, 0)}/${rows.length}` })
+      }
+      if (req.method === "GET") return send(200, rows.slice(0, Number(url.searchParams.get("limit") ?? 25)))
+      if (req.method === "PATCH") {
+        const r = v83.outbox.find((x) => x.id === val("id"))
+        if (r) Object.assign(r, JSON.parse(body || "{}"))
+        return send(204)
+      }
+    }
   }
   // ---- rest
   // v21: köp i appen – servern (service role) läser rollen och skriver Plus/Boost från RevenueCat.

@@ -68,6 +68,13 @@ export function CrmDashboard() {
   const [city, setCity] = React.useState(ALL)
   const [selected, setSelected] = React.useState<Set<string>>(new Set())
   const [openId, setOpenId] = React.useState<string | null>(null)
+  // v83: länkar från Slack (?lead=<id>) öppnar leaden direkt.
+  React.useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("lead")
+    if (!id) return
+    const t = window.setTimeout(() => setOpenId(id), 0)
+    return () => window.clearTimeout(t)
+  }, [])
   const [adding, setAdding] = React.useState(false)
   const [outreach, setOutreach] = React.useState<string[] | null>(null)
   const [editingTemplates, setEditingTemplates] = React.useState(false)
