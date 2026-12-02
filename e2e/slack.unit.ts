@@ -20,7 +20,7 @@ import {
   type PipelineSummary,
 } from "@/lib/slack/reports"
 import { addDays, dueReports, isoWeek, mondayOf, reportConfig, reportRanges, stockholmMidnight, stockholmParts } from "@/lib/slack/schedule"
-import { webhookUrl } from "@/lib/slack/send"
+import { webhookProblem, webhookUrl } from "@/lib/slack/send"
 import { isSlackResponseUrl, slackSignature, verifySlackRequest } from "@/lib/slack/verify"
 
 let failed = 0
@@ -244,6 +244,8 @@ check(webhookUrl("dev", { SLACK_DEV_WEBHOOK_URL: "https://evil.example/services/
 check(webhookUrl("dev", { SLACK_DEV_WEBHOOK_URL: "http://localhost:9/x" }) === null, "localhost avvisas som standard")
 check(webhookUrl("dev", { SLACK_DEV_WEBHOOK_URL: "http://localhost:9/x", SLACK_WEBHOOK_ALLOW_LOCAL: "1" }) === "http://localhost:9/x", "localhost i test")
 check(webhookUrl("meetings", {}) === null, "saknad webhook")
+check(webhookProblem("dev", {}) === "missing" && webhookProblem("dev", { SLACK_DEV_WEBHOOK_URL: '"https://hooks.slack.com/services/T1/B2/abc"' }) === "invalid_format", "diagnos: saknas / fel format")
+check(webhookProblem("dev", { SLACK_DEV_WEBHOOK_URL: " https://hooks.slack.com/services/T1/B2/abc\n" }) === null, "diagnos: mellanslag och radbrytning tvättas bort")
 check(isSlackResponseUrl("https://hooks.slack.com/actions/T1/123/abc") && !isSlackResponseUrl("https://evil.example/actions/x") && !isSlackResponseUrl("http://localhost:1/x", {}), "response_url bara till Slack")
 
 // --- Slack-signaturer ---
