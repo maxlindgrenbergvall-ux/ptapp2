@@ -180,5 +180,18 @@ function render(kind: string, p: Record<string, unknown>, crmBase: string | null
   }
 }
 
+/** Testmeddelande (tick-rutten med ?test=1): boten når kanalen och ser så här många möten. */
+export function testMessage(now: Date, meetings: Meeting[], calendars: number, errors: string[]): SlackMessage {
+  const upcoming = meetings.filter((m) => Date.parse(m.start) > now.getTime()).sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
+  const next = upcoming[0]
+  const lines = [
+    `🧪 *Testmeddelande från Coavira Möten* – boten är igång.`,
+    `${upcoming.length} kommande ${upcoming.length === 1 ? "möte" : "möten"} de närmaste dagarna (CRM + ${calendars} ${calendars === 1 ? "kalender" : "kalendrar"}).`,
+    next ? `Nästa: *${esc(next.title)}* ${swedishWhen(next.start)}` : null,
+    errors.length ? `⚠️ ${errors.length} fel: ${esc(errors.slice(0, 3).join("; "))}` : null,
+  ].filter(Boolean)
+  return { text: "🧪 Testmeddelande från Coavira Möten", blocks: [section(lines.join("\n"))] }
+}
+
 /** Säkerhetsrapporten (samma text som Dev Helper postar från GitHub Actions). */
 export type CheckResult = { name: string; status: "pass" | "fail" | "skip"; detail?: string }

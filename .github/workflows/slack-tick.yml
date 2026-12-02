@@ -9,6 +9,11 @@ on:
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
+    inputs:
+      test:
+        description: Skicka ett testmeddelande till mötes-kanalen
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -23,4 +28,6 @@ jobs:
       - name: Kör mötesboten
         if: env.SLACK_TICK_URL != '' && env.CRON_SECRET != ''
         run: |
-          curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$SLACK_TICK_URL"
+          url="$SLACK_TICK_URL"
+          if [ "${{ inputs.test }}" = "true" ]; then url="$url?test=1"; fi
+          curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$url"

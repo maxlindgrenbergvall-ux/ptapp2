@@ -4,7 +4,7 @@ import { createVerify, generateKeyPairSync } from "node:crypto"
 
 import { safeEqual } from "@/lib/slack/auth"
 import { calendarIds, eventToMeeting, parseServiceAccount, serviceAccountJwt, subjectFor } from "@/lib/slack/google-calendar"
-import { esc, renderOutbox, swedishTime, swedishWhen, type Meeting } from "@/lib/slack/messages"
+import { esc, renderOutbox, swedishTime, swedishWhen, testMessage, type Meeting } from "@/lib/slack/messages"
 import { newCalendarMeetings, planMeetingPosts, stockholmParts } from "@/lib/slack/schedule"
 import { webhookUrl } from "@/lib/slack/send"
 
@@ -48,6 +48,10 @@ const rem = renderOutbox("meeting_reminder", { ...m2, now: "2026-12-04T11:50:00Z
 check(rem.text === "⏰ Om 10 min: Investerare", "påminnelse", rem.text)
 check(renderOutbox("pt_activated", { name: "Eva", from_crm: true, lead_id: "L9" }, CRM)!.text.includes("aktiverad"), "pt_activated")
 check(renderOutbox("okänd", {}, CRM) === null, "okänd typ → null")
+
+const tm = testMessage(new Date("2026-12-04T07:00:00Z"), [m2, m1], 2, [])
+check(tm.text.startsWith("🧪") && JSON.stringify(tm).includes("2 kommande möten") && JSON.stringify(tm).includes("Nästa: *Dan*"), "testmeddelande", tm)
+check(JSON.stringify(testMessage(new Date(), [], 1, ["kalender x: 404"])).includes("1 fel"), "testmeddelande visar fel")
 
 // --- schema ---
 const fri0745 = new Date("2026-12-04T06:45:00Z") // fre 07:45 svensk tid

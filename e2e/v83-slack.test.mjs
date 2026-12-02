@@ -143,6 +143,10 @@ try {
   await tick()
   check(slack.some((m) => m.text.startsWith("👋 Ny PT registrerad: Bo Okänd")), "skickas när Slack svarar igen")
 
+  // ------------------------------------------------------- testmeddelande ---
+  const jt = await (await fetch(`${base}/api/crm/slack/tick?test=1`, { headers: { authorization: "Bearer tick-secret-1234567890" } })).json()
+  check(jt.test === "sent" && slack.at(-1)?.text === "🧪 Testmeddelande från Coavira Möten", "testmeddelande postas", jt)
+
   // -------------------------------------------------- säkerhetsrapporten ---
   const report = (body, auth = "Bearer report-secret-1234567890") =>
     fetch(`${base}/api/crm/security-report`, { method: "POST", headers: { authorization: auth, "content-type": "application/json" }, body: JSON.stringify(body) })

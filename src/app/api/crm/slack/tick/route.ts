@@ -1,8 +1,8 @@
 import { connection, NextResponse, type NextRequest } from "next/server"
 
 import { crmUrl, isCrmDeployment } from "@/lib/deployment"
-import { fetchCalendarMeetings } from "@/lib/slack/google-calendar"
-import { renderOutbox, type Meeting } from "@/lib/slack/messages"
+import { calendarIds, fetchCalendarMeetings } from "@/lib/slack/google-calendar"
+import { renderOutbox, testMessage, type Meeting } from "@/lib/slack/messages"
 import { newCalendarMeetings, planMeetingPosts } from "@/lib/slack/schedule"
 import { postToSlack, webhookUrl, type Bot } from "@/lib/slack/send"
 import { createSupabaseAdmin, hasServiceRole } from "@/lib/supabase/admin"
@@ -112,6 +112,21 @@ export async function GET(request: NextRequest) {
       await db.from("slack_outbox").update({ attempts: row.attempts + 1, last_error: msg }).eq("id", row.id)
     }
   }
+  // ?test=1 (Run workflow → "Skicka ett testmeddelande"): bekräfta att boten når kanalen.
+  let test: "sent" | "no_webhook" | "failed" | undefined
+  if (request.nextUrl.searchParams.get("test") === "1") {
+    const url = webhookUrl("meetings")
+    if (!url) test = "no_webhook"
+    else {
+      try {
+        await postToSlack(url, testMessage(now, meetings, calendarIds().length, errors))
+        test = "sent"
+      } catch (e) {
+        test = "failed"
+        errors.push(e instanceof Error ? e.message : String(e))
+      }
+    }
+  }
   if (errors.length) console.error("slack tick", errors)
-  return NextResponse.json({ ok: errors.length === 0, meetings: meetings.length, sent, skipped, waiting: waiting ?? 0, errors })
+  return NextResponse.json({ ok: errors.length === 0, meetings: meetings.length, sent, skipped, waiting: waiting ?? 0, errors, ...(test ? { test } : {}) })
 }
