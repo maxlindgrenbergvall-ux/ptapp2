@@ -25,7 +25,11 @@ const ephemeral = (text: string) => NextResponse.json({ response_type: "ephemera
 export async function POST(request: NextRequest) {
   const raw = await request.text()
   if (!process.env.SLACK_DEV_SIGNING_SECRET?.trim()) return NextResponse.json({ error: "Inte påslagen" }, { status: 404 })
-  if (verifySlackRequest(request.headers, raw, ["dev"]) !== "dev") return NextResponse.json({ error: "Ogiltig signatur" }, { status: 401 })
+  if (verifySlackRequest(request.headers, raw, ["dev"]) !== "dev") {
+    const ts = Number(request.headers.get("x-slack-request-timestamp"))
+    console.warn("slack %s: ogiltig signatur (%s)", "commands", Number.isFinite(ts) && Math.abs(Date.now() / 1000 - ts) > 300 ? "för gammal tidsstämpel" : "signaturen matchar inte Signing Secret")
+    return NextResponse.json({ error: "Ogiltig signatur" }, { status: 401 })
+  }
 
   const form = new URLSearchParams(raw)
   const command = form.get("command") ?? ""

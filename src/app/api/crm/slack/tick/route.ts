@@ -7,6 +7,7 @@ import { calendarIds } from "@/lib/slack/google-calendar"
 import { renderOutbox, testMessage } from "@/lib/slack/messages"
 import { buildReport } from "@/lib/slack/run-report"
 import { dueReports, REPORT_KINDS, REPORT_WINDOW_HOURS, reportConfig, stockholmParts, type ReportKind } from "@/lib/slack/schedule"
+import { signingProblem } from "@/lib/slack/verify"
 import { postToSlack, webhookProblem, webhookUrl, type Bot } from "@/lib/slack/send"
 import { createSupabaseAdmin, hasServiceRole } from "@/lib/supabase/admin"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
@@ -163,9 +164,11 @@ export async function GET(request: NextRequest) {
   if (errors.length) console.error("slack tick", errors)
   // Diagnos för inställningen (aldrig själva adresserna).
   const webhooks = { meetings: webhookProblem("meetings") ?? "ok", dev: webhookProblem("dev") ?? "ok" }
+  const signing = { meetings: signingProblem("meetings") ?? "ok", dev: signingProblem("dev") ?? "ok" }
   return NextResponse.json({
     ok: errors.length === 0,
     webhooks,
+    signing,
     reports,
     sent,
     skipped,

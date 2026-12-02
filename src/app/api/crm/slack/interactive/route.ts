@@ -36,7 +36,11 @@ export async function POST(request: NextRequest) {
   const raw = await request.text()
   if (!process.env.SLACK_MEETINGS_SIGNING_SECRET?.trim() && !process.env.SLACK_DEV_SIGNING_SECRET?.trim()) return NextResponse.json({ error: "Inte påslagen" }, { status: 404 })
   const bot = verifySlackRequest(request.headers, raw, ["meetings", "dev"])
-  if (!bot) return NextResponse.json({ error: "Ogiltig signatur" }, { status: 401 })
+  if (!bot) {
+    const ts = Number(request.headers.get("x-slack-request-timestamp"))
+    console.warn("slack %s: ogiltig signatur (%s)", "interactive", Number.isFinite(ts) && Math.abs(Date.now() / 1000 - ts) > 300 ? "för gammal tidsstämpel" : "signaturen matchar inte Signing Secret")
+    return NextResponse.json({ error: "Ogiltig signatur" }, { status: 401 })
+  }
 
   let payload: Payload
   try {

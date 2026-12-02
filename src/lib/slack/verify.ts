@@ -24,6 +24,13 @@ export function signingSecret(bot: Bot, env: Record<string, string | undefined> 
   return s && s.length >= 16 ? s : null
 }
 
+/** Diagnos utan att visa värdet: saknas, för kort (under 16 tecken) eller ok. */
+export function signingProblem(bot: Bot, env: Record<string, string | undefined> = process.env): "missing" | "too_short" | null {
+  const s = (bot === "meetings" ? env.SLACK_MEETINGS_SIGNING_SECRET : env.SLACK_DEV_SIGNING_SECRET)?.trim()
+  if (!s) return "missing"
+  return s.length >= 16 ? null : "too_short"
+}
+
 /** Vilken app skickade anropet? null = ogiltig eller för gammal signatur. */
 export function verifySlackRequest(
   headers: Headers,
