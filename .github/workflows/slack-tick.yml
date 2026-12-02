@@ -22,4 +22,5 @@ jobs:
     steps:
       - name: Kör mötesboten
         if: env.SLACK_TICK_URL != '' && env.CRON_SECRET != ''
-        run: curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$SLACK_TICK_URL"
+        run: |
+          curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$SLACK_TICK_URL"

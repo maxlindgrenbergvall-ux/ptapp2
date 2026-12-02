@@ -142,6 +142,8 @@ try {
   check(r6.previous === "fail", "grön körning ser att det var rött innan", r6)
   check((await state()).runs.length === 2, "två körningar i databasen")
 } finally {
+  // V83_DUMP=<fil>: spara meddelandena (för förhandsgranskning).
+  if (process.env.V83_DUMP) (await import("node:fs")).writeFileSync(process.env.V83_DUMP, JSON.stringify(slack, null, 2))
   slackServer.close()
   googleServer.close()
 }

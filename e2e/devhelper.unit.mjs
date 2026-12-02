@@ -17,6 +17,7 @@ const json = (x) => JSON.stringify(x)
 // Slack
 check(isSlackWebhook("https://hooks.slack.com/services/T1/B2/abc") && !isSlackWebhook("https://evil.example/services/x") && !isSlackWebhook(undefined), "isSlackWebhook")
 check(markdownToMrkdwn("## Rubrik\n- **fet** punkt\n  - under\n[länk](https://x.se) a<b") === "*Rubrik*\n• *fet* punkt\n    ◦ under\n<https://x.se|länk> a&lt;b", "markdownToMrkdwn", markdownToMrkdwn("## Rubrik\n- **fet** punkt\n  - under\n[länk](https://x.se) a<b"))
+check(markdownToMrkdwn("Se [guiden](docs/slack/README.md).", { linkBase: "https://github.com/o/r/blob/abc" }) === "Se <https://github.com/o/r/blob/abc/docs/slack/README.md|guiden>.", "relativa länkar → GitHub")
 const long = Array.from({ length: 400 }, (_, i) => `rad ${i} ${"x".repeat(40)}`).join("\n")
 const sec = sections(long, 3)
 check(sec.blocks.length === 3 && sec.truncated && sec.blocks.every((b) => b.text.text.length <= 2900), "sections delar och förkortar")

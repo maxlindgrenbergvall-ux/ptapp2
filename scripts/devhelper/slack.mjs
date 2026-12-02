@@ -23,13 +23,14 @@ export async function postSlack(message, { webhook = process.env.SLACK_DEV_WEBHO
 
 export const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
-/** README-Markdown → Slack mrkdwn (rubriker, fetstil, listor, länkar). */
-export function markdownToMrkdwn(md) {
+/** README-Markdown → Slack mrkdwn (rubriker, fetstil, listor, länkar). Relativa länkar pekar på linkBase (t.ex. GitHub). */
+export function markdownToMrkdwn(md, { linkBase } = {}) {
   return md
     .split("\n")
     .map((line) => {
       let l = esc(line)
       l = l.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, "<$2|$1>")
+      if (linkBase) l = l.replace(/\[([^\]]+)\]\(([\w./-]+)\)/g, (_, text, path) => `<${linkBase}/${path.replace(/^\.?\//, "")}|${text}>`)
       l = l.replace(/\*\*([^*]+)\*\*/g, "*$1*")
       const h = l.match(/^#{2,6}\s+(.*)$/)
       if (h) return `*${h[1].replace(/\*/g, "")}*`

@@ -31,7 +31,7 @@ export function buildMessage({ heading, body, commits, repoUrl, after }) {
   const more = commits.length > 15 ? `\n…och ${commits.length - 15} till` : ""
   if (heading && body) {
     const title = heading.replace(/^## /, "").replace(/^Nytt i /, "")
-    const { blocks, truncated } = sections(markdownToMrkdwn(body))
+    const { blocks, truncated } = sections(markdownToMrkdwn(body, { linkBase: `${repoUrl}/blob/${after}` }))
     return {
       text: `🚀 Ny version: ${title}`,
       blocks: [
