@@ -1,34 +1,40 @@
 import { connection, NextResponse, type NextRequest } from "next/server"
 
 import { crmUrl, isCrmDeployment } from "@/lib/deployment"
-import { calendarIds, fetchCalendarMeetings } from "@/lib/slack/google-calendar"
-import { renderOutbox, testMessage, type Meeting } from "@/lib/slack/messages"
-import { newCalendarMeetings, planMeetingPosts } from "@/lib/slack/schedule"
+import { safeEqual } from "@/lib/slack/auth"
+import { loadMeetings, releaseDevlog } from "@/lib/slack/data"
+import { calendarIds } from "@/lib/slack/google-calendar"
+import { renderOutbox, testMessage } from "@/lib/slack/messages"
+import { buildReport } from "@/lib/slack/run-report"
+import { dueReports, REPORT_KINDS, REPORT_WINDOW_HOURS, reportConfig, stockholmParts, type ReportKind } from "@/lib/slack/schedule"
 import { postToSlack, webhookUrl, type Bot } from "@/lib/slack/send"
 import { createSupabaseAdmin, hasServiceRole } from "@/lib/supabase/admin"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { APP_URL } from "@/lib/site"
-import { safeEqual } from "@/lib/slack/auth"
 
 /**
- * GET /api/crm/slack/tick (v83) – mötesbotens hjärtslag. Schemaläggs (GitHub
+ * GET /api/crm/slack/tick – Slackbottarnas hjärtslag. Schemaläggs (GitHub
  * Actions var 10:e minut, .github/workflows/slack-tick.yml) med
  *   Authorization: Bearer <CRON_SECRET>
- * Varje körning:
- *   1. läser möten: CRM:ets bokade samtal + Google Kalender (om inställt),
- *   2. lägger nya kalendermöten, dagens möten (vardagar 07:30) och
- *      påminnelser (15 min innan) i slack_outbox,
- *   3. skickar allt som väntar i kön till rätt bot och markerar det skickat.
- * Samma sak postas aldrig två gånger (dedupe_key), så rutten är säker att
- * anropa hur ofta som helst. Utan CRON_SECRET är den avstängd (404).
+ * v85: inga inlägg om enskilda möten. Varje körning:
+ *   1. kollar om en rapport ska ut (svensk tid, se schedule.ts): morgonrapport,
+ *      söndagsrapport, veckoanalys (Coavira Möten) eller Patch Notes (Dev Helper).
+ *      Rapporten byggs bara om den inte redan finns i slack_outbox för dagen.
+ *   2. skickar det som väntar i kön (rapporter, nya/aktiverade PT:er).
+ *      Dev Helpers händelser (kind = 'devlog') ligger kvar tills Patch Notes.
+ * ?report=morning|sunday|friday|patchnotes skickar en rapport direkt (test).
+ * ?test=1 skickar ett testmeddelande till mötes-kanalen.
+ * Utan CRON_SECRET är rutten avstängd (404).
  */
 export const maxDuration = 60
 
 const MAX_ATTEMPTS = 5
 
 /** Poster som inte längre är aktuella skickas inte (t.ex. när en bot slås på i efterhand). */
-const STALE_MS: Record<string, number> = { meeting_reminder: 30 * 60_000, meetings_digest: 6 * 3_600_000 }
+const STALE_MS: Record<string, number> = { rendered: REPORT_WINDOW_HOURS * 3_600_000 }
 const DEFAULT_STALE_MS = 3 * 86_400_000
+
+type Row = { id: string; bot: Bot; kind: string; payload: Record<string, unknown>; attempts: number; created_at: string }
 
 export async function GET(request: NextRequest) {
   // Körs alltid på begäran – aldrig förrenderad vid bygget (Cache Components).
@@ -39,53 +45,73 @@ export async function GET(request: NextRequest) {
   if (!isSupabaseEnabled || !hasServiceRole()) return NextResponse.json({ error: "Supabase saknas" }, { status: 503 })
 
   const db = createSupabaseAdmin()
-  const now = new Date()
+  // Testerna kan styra klockan (?now=…), bara med SLACK_WEBHOOK_ALLOW_LOCAL=1 (aldrig i produktion).
+  const fakeNow = process.env.SLACK_WEBHOOK_ALLOW_LOCAL === "1" ? Date.parse(request.nextUrl.searchParams.get("now") ?? "") : NaN
+  const now = Number.isFinite(fakeNow) ? new Date(fakeNow) : new Date()
   const errors: string[] = []
   const crmBase = crmUrl() ?? (isCrmDeployment() ? request.nextUrl.origin : APP_URL)
-
-  // 1. Möten: CRM (i dag och i morgon) + Google Kalender (nästa vecka).
-  const meetings: (Meeting & { created?: string | null })[] = []
-  const dayStart = new Date(now.getTime() - 12 * 3_600_000)
-  const { data: leads, error: leadErr } = await db
-    .from("crm_leads")
-    .select("id, name, gym, city, meeting_at")
-    .gte("meeting_at", dayStart.toISOString())
-    .lte("meeting_at", new Date(now.getTime() + 2 * 86_400_000).toISOString())
-    .order("meeting_at")
-    .limit(100)
-  if (leadErr) errors.push(`crm: ${leadErr.message}`)
-  for (const l of (leads ?? []) as { id: string; name: string; gym: string | null; city: string | null; meeting_at: string }[]) {
-    const where = [l.gym, l.city].filter(Boolean).join(", ")
-    meetings.push({ source: "crm", id: l.id, leadId: l.id, title: `Samtal: ${l.name}${where ? ` (${where})` : ""}`, start: l.meeting_at, end: new Date(Date.parse(l.meeting_at) + 30 * 60_000).toISOString() })
-  }
-  let calendarNew: ReturnType<typeof newCalendarMeetings> = []
-  try {
-    const cal = await fetchCalendarMeetings(dayStart, new Date(now.getTime() + 8 * 86_400_000))
-    errors.push(...cal.errors.map((e) => `kalender ${e}`))
-    meetings.push(...cal.meetings)
-    calendarNew = newCalendarMeetings(now, cal.meetings, new Date(now.getTime() - 48 * 3_600_000))
-  } catch (e) {
-    errors.push(e instanceof Error ? e.message : String(e))
-  }
-
-  // 2. Lägg nya poster i kön (dubbletter ignoreras av databasen).
-  for (const p of [...calendarNew, ...planMeetingPosts(now, meetings)]) {
-    const { error } = await db.rpc("slack_enqueue", { p_bot: p.bot, p_kind: p.kind, p_key: p.key, p_payload: p.payload })
-    if (error) errors.push(`kö: ${error.message}`)
-  }
-
-  // 3. Skicka det som väntar – bara till bottar som är inställda (övriga väntar).
   const bots = (["meetings", "dev"] as const).filter((b) => webhookUrl(b))
+  const today = stockholmParts(now).date
+  const reports: string[] = []
+
+  // 1. Schemalagda rapporter – bara för bottar med webhook och bara en gång per dag.
+  const due = dueReports(now, reportConfig()).filter((r) => (bots as readonly Bot[]).includes(r.bot))
+  if (due.length) {
+    const { data: done, error } = await db.from("slack_outbox").select("dedupe_key").in("dedupe_key", due.map((r) => r.key))
+    if (error) errors.push(`kö: ${error.message}`)
+    const sentKeys = new Set(((done ?? []) as { dedupe_key: string }[]).map((r) => r.dedupe_key))
+    for (const r of error ? [] : due.filter((d) => !sentKeys.has(d.key))) {
+      const built = await buildReport(db, r.kind, r.date, now, crmBase)
+      errors.push(...built.errors)
+      if (!built.message) continue // t.ex. Patch Notes utan nya händelser
+      const { error: qErr } = await db.rpc("slack_enqueue", { p_bot: r.bot, p_kind: "rendered", p_key: r.key, p_payload: built.message })
+      if (qErr) {
+        errors.push(`kö: ${qErr.message}`)
+        await releaseDevlog(db, built.devlogIds ?? [], `kunde inte köas: ${qErr.message}`)
+      } else reports.push(r.key)
+    }
+  }
+
+  // ?report=… (Run workflow → "Skicka en rapport nu"): bygg och posta direkt.
+  const forced = request.nextUrl.searchParams.get("report")
+  let forcedResult: "sent" | "empty" | "no_webhook" | "failed" | "unknown" | undefined
+  if (forced) {
+    const kind = REPORT_KINDS.find((k) => k === forced) as ReportKind | undefined
+    const bot: Bot = kind === "patchnotes" ? "dev" : "meetings"
+    const url = webhookUrl(bot)
+    if (!kind) forcedResult = "unknown"
+    else if (!url) forcedResult = "no_webhook"
+    else {
+      const built = await buildReport(db, kind, today, now, crmBase)
+      errors.push(...built.errors)
+      if (!built.message) forcedResult = "empty"
+      else {
+        try {
+          await postToSlack(url, built.message)
+          forcedResult = "sent"
+        } catch (e) {
+          forcedResult = "failed"
+          const msg = e instanceof Error ? e.message : String(e)
+          errors.push(msg)
+          await releaseDevlog(db, built.devlogIds ?? [], msg)
+        }
+      }
+    }
+  }
+
+  // 2. Skicka det som väntar – bara till bottar som är inställda (övriga väntar).
   const { count: waiting } = await db
     .from("slack_outbox")
     .select("id", { count: "exact", head: true })
     .is("sent_at", null)
+    .neq("kind", "devlog")
     .lt("attempts", MAX_ATTEMPTS)
     .not("bot", "in", `(${bots.join(",") || "none"})`)
   const { data: pending, error: qErr } = await db
     .from("slack_outbox")
     .select("id, bot, kind, payload, attempts, created_at")
     .is("sent_at", null)
+    .neq("kind", "devlog")
     .in("bot", bots.length ? bots : ["none"])
     .lt("attempts", MAX_ATTEMPTS)
     .order("created_at")
@@ -93,7 +119,7 @@ export async function GET(request: NextRequest) {
   if (qErr) errors.push(`kö: ${qErr.message}`)
   let sent = 0
   let skipped = 0
-  for (const row of (pending ?? []) as { id: string; bot: Bot; kind: string; payload: Record<string, unknown>; attempts: number; created_at: string }[]) {
+  for (const row of (pending ?? []) as Row[]) {
     const url = webhookUrl(row.bot)
     if (!url) continue
     if (now.getTime() - Date.parse(row.created_at) > (STALE_MS[row.kind] ?? DEFAULT_STALE_MS)) {
@@ -103,23 +129,30 @@ export async function GET(request: NextRequest) {
     }
     const message = renderOutbox(row.kind, row.payload ?? {}, crmBase)
     try {
+      // Avstängda typer (t.ex. enskilda möten före v85) markeras som skickade utan att postas.
       if (message) await postToSlack(url, message)
-      await db.from("slack_outbox").update({ sent_at: new Date().toISOString(), attempts: row.attempts + 1, last_error: null }).eq("id", row.id)
-      sent++
+      else skipped++
+      await db.from("slack_outbox").update({ sent_at: new Date().toISOString(), attempts: row.attempts + 1, last_error: message ? null : "avstängd typ – inte postad" }).eq("id", row.id)
+      if (message) sent++
     } catch (e) {
       const msg = (e instanceof Error ? e.message : String(e)).slice(0, 500)
       errors.push(msg)
       await db.from("slack_outbox").update({ attempts: row.attempts + 1, last_error: msg }).eq("id", row.id)
     }
   }
+
   // ?test=1 (Run workflow → "Skicka ett testmeddelande"): bekräfta att boten når kanalen.
   let test: "sent" | "no_webhook" | "failed" | undefined
+  let meetings: number | undefined
   if (request.nextUrl.searchParams.get("test") === "1") {
     const url = webhookUrl("meetings")
+    const loaded = await loadMeetings(db, new Date(now.getTime() - 12 * 3_600_000), new Date(now.getTime() + 8 * 86_400_000))
+    errors.push(...loaded.errors)
+    meetings = loaded.meetings.length
     if (!url) test = "no_webhook"
     else {
       try {
-        await postToSlack(url, testMessage(now, meetings, calendarIds().length, errors))
+        await postToSlack(url, testMessage(now, loaded.meetings, calendarIds().length, loaded.errors))
         test = "sent"
       } catch (e) {
         test = "failed"
@@ -128,5 +161,14 @@ export async function GET(request: NextRequest) {
     }
   }
   if (errors.length) console.error("slack tick", errors)
-  return NextResponse.json({ ok: errors.length === 0, meetings: meetings.length, sent, skipped, waiting: waiting ?? 0, errors, ...(test ? { test } : {}) })
+  return NextResponse.json({
+    ok: errors.length === 0,
+    reports,
+    sent,
+    skipped,
+    waiting: waiting ?? 0,
+    errors,
+    ...(forced ? { report: forcedResult } : {}),
+    ...(test ? { test, meetings } : {}),
+  })
 }

@@ -1,10 +1,13 @@
-// Dev Helper (v83): patchnoteringar i Slack när main uppdateras.
+// Dev Helper (v83, v85): patchnoteringar när main uppdateras.
 //   node scripts/devhelper/patch-notes.mjs <före-sha> <efter-sha> [--dry-run]
-// Har en ny "## Nytt i vNN"-rubrik lagts till i README.md postas hela avsnittet.
-// Annars postas commit-rubrikerna. Körs av .github/workflows/devhelper-patch-notes.yml.
+// v85: postas inte direkt i Slack. Händelsen sparas på servern (POST
+// /api/crm/devlog) och kommer med i nästa samlade "Patch Notes" (schema eller
+// /patchnotes i Slack). Har en ny "## Nytt i vNN"-rubrik lagts till i README.md
+// sparas avsnittet som en ny version, annars commit-rubrikerna som ändringar.
+// Körs av .github/workflows/devhelper-patch-notes.yml.
 import { execFileSync } from "node:child_process"
 
-import { markdownToMrkdwn, postSlack, sections, esc } from "./slack.mjs"
+import { markdownToMrkdwn, postDevlog } from "./slack.mjs"
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 20 * 1024 * 1024 }).trim()
 const ZERO = /^0+$/
@@ -26,28 +29,26 @@ export function sectionOf(readme, heading) {
   return lines.slice(start + 1, end).join("\n").trim()
 }
 
-export function buildMessage({ heading, body, commits, repoUrl, after }) {
-  const commitLines = commits.slice(0, 15).map((c) => `• <${repoUrl}/commit/${c.sha}|\`${c.sha.slice(0, 7)}\`> ${esc(c.subject)}`)
-  const more = commits.length > 15 ? `\n…och ${commits.length - 15} till` : ""
+/** Händelsen till Dev Helpers kö (se src/app/api/crm/devlog/route.ts). */
+export function buildEvent({ heading, body, commits, repoUrl, after }) {
+  const items = commits.slice(0, 60).map((c) => ({ text: c.subject.slice(0, 300) || c.sha.slice(0, 7), url: `${repoUrl}/commit/${c.sha}` }))
   if (heading && body) {
-    const title = heading.replace(/^## /, "").replace(/^Nytt i /, "")
-    const { blocks, truncated } = sections(markdownToMrkdwn(body, { linkBase: `${repoUrl}/blob/${after}` }))
+    const title = heading.replace(/^## /, "").replace(/^Nytt i /, "").slice(0, 150)
     return {
-      text: `🚀 Ny version: ${title}`,
-      blocks: [
-        { type: "header", text: { type: "plain_text", text: `🚀 ${title}`.slice(0, 150), emoji: true } },
-        ...blocks,
-        ...(truncated ? [{ type: "section", text: { type: "mrkdwn", text: `_…förkortat – <${repoUrl}/blob/${after}/README.md|läs hela i README>_` } }] : []),
-        { type: "context", elements: [{ type: "mrkdwn", text: `${commits.length} ${commits.length === 1 ? "commit" : "commits"} · <${repoUrl}/commit/${after}|${after.slice(0, 7)}>` }] },
-      ],
+      type: "release",
+      title,
+      body: markdownToMrkdwn(body, { linkBase: `${repoUrl}/blob/${after}` }).slice(0, 8000),
+      items,
+      url: `${repoUrl}/blob/${after}/README.md`,
+      commit: after,
     }
   }
   return {
-    text: `🛠️ ${commits.length} ${commits.length === 1 ? "ny ändring" : "nya ändringar"} på main`,
-    blocks: [
-      { type: "section", text: { type: "mrkdwn", text: `🛠️ *${commits.length} ${commits.length === 1 ? "ny ändring" : "nya ändringar"} på main*` } },
-      { type: "section", text: { type: "mrkdwn", text: (commitLines.join("\n") + more).slice(0, 2900) } },
-    ],
+    type: "changes",
+    title: `${commits.length} ${commits.length === 1 ? "ny ändring" : "nya ändringar"} på main`,
+    items,
+    url: `${repoUrl}/commit/${after}`,
+    commit: after,
   }
 }
 
@@ -81,7 +82,7 @@ async function main() {
   const body = heading ? sectionOf(git("show", `${after}:README.md`), heading) : null
   const repoUrl = `${process.env.GITHUB_SERVER_URL ?? "https://github.com"}/${process.env.GITHUB_REPOSITORY ?? "maxlindgrenbergvall-ux/ptapp2"}`
   const sha = git("rev-parse", after)
-  await postSlack(buildMessage({ heading, body, commits, repoUrl, after: sha }), { dryRun })
+  await postDevlog(buildEvent({ heading, body, commits, repoUrl, after: sha }), { dryRun })
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

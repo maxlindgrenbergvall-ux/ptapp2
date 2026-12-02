@@ -43,10 +43,17 @@ function resetV83() {
   v83.outbox = []
   v83.runs = []
   const inMin = (m) => new Date(Date.now() + m * 60_000).toISOString()
+  // v85: CRM-samtalen med den som bokade (testet kan byta ut dem via POST /__v83).
   v83.leads = [
-    { id: "lead-soon", name: "Sanna Snart", gym: "SATS", city: "Malmö", meeting_at: inMin(10) },
-    { id: "lead-later", name: "Leo Senare", gym: null, city: "Lund", meeting_at: inMin(600) },
+    { id: "lead-soon", name: "Sanna Snart", gym: "SATS", city: "Malmö", meeting_at: inMin(10), owner_email: "simon@coavira.test", owner_name: "Simon", no_show: false },
+    { id: "lead-later", name: "Leo Senare", gym: null, city: "Lund", meeting_at: inMin(600), owner_email: "max@coavira.test", owner_name: "Max", no_show: false },
   ]
+}
+const V85_PIPELINE = {
+  new_leads: 4,
+  moves: [{ from: "new", to: "qualified", count: 3 }, { from: "meeting", to: "customer", count: 1 }],
+  won: 1, lost: 2, converted: 1, calls_booked: 3, calls_held: 2, no_shows: 0, dms_sent: 20, replies: 5,
+  by_status: { new: 30, qualified: 4, customer: 2 },
 }
 resetV83()
 
@@ -477,11 +484,15 @@ http.createServer(async (req, res) => {
     }])
   }
   // ---- v83: Slackbottarna (servern med service role) – kön, CRM-samtal och säkerhetskörningar i minnet.
+  if (url.pathname === "/__v83" && req.method === "POST") {
+    const p = JSON.parse(body || "{}")
+    if (Array.isArray(p.leads)) v83.leads = p.leads
+    return send(200, v83)
+  }
   if (url.pathname === "/__v83") return send(200, v83)
   if (url.pathname === "/__reset_v83") { resetV83(); return send(200, {}) }
   if (req.headers.authorization === `Bearer ${SERVICE_KEY}`) {
     const t = url.pathname.match(/^\/rest\/v1\/(rpc\/)?([a-z_]+)$/)
-    const val = (k) => (url.searchParams.get(k) ?? "").replace(/^[a-z]+\./, "")
     if (t?.[1] && t[2] === "slack_enqueue") {
       const p = JSON.parse(body || "{}")
       if (!v83.outbox.some((r) => r.dedupe_key === p.p_key)) {
@@ -495,28 +506,36 @@ http.createServer(async (req, res) => {
       v83.runs.push({ status: p.p_status, checks: p.p_checks, commit_sha: p.p_commit, run_url: p.p_run_url })
       return send(200, prev)
     }
-    if (!t?.[1] && t?.[2] === "crm_leads" && req.method === "GET" && url.searchParams.has("meeting_at")) {
-      const from = url.searchParams.getAll("meeting_at").find((v) => v.startsWith("gte."))?.slice(4)
-      const to = url.searchParams.getAll("meeting_at").find((v) => v.startsWith("lte."))?.slice(4)
-      return send(200, v83.leads.filter((l) => l.meeting_at && (!from || l.meeting_at >= from) && (!to || l.meeting_at <= to)))
+    // v85: mötesbotens rapporter.
+    if (t?.[1] && t[2] === "slack_crm_meetings") {
+      const p = JSON.parse(body || "{}")
+      return send(200, v83.leads.filter((l) => l.meeting_at && Date.parse(l.meeting_at) >= Date.parse(p.p_from) && Date.parse(l.meeting_at) < Date.parse(p.p_to)))
     }
+    if (t?.[1] && t[2] === "slack_pipeline_summary") return send(200, V85_PIPELINE)
     if (!t?.[1] && t?.[2] === "slack_outbox") {
-      const inList = (v) => v.replace(/^(not\.)?in\.\(|\)$/g, "").split(",")
-      const botQ = url.searchParams.get("bot") ?? ""
-      const rows = v83.outbox.filter(
-        (r) =>
-          r.sent_at === null &&
-          r.attempts < Number(val("attempts") || 99) &&
-          (!botQ || (botQ.startsWith("not.") ? !inList(botQ).includes(r.bot) : inList(botQ).includes(r.bot)))
-      )
+      // PostgREST-filtren som servern använder: is.null, eq/neq, in/not.in, lt.
+      const list = (v) => v.replace(/^(not\.)?in\.\(|\)$/g, "").split(",").map((x) => x.replace(/^"|"$/g, ""))
+      const match = (r) =>
+        [...url.searchParams.entries()].every(([k, v]) => {
+          if (["select", "order", "limit", "offset"].includes(k)) return true
+          const cur = r[k]
+          if (v === "is.null") return cur === null
+          if (v.startsWith("eq.")) return String(cur) === v.slice(3)
+          if (v.startsWith("neq.")) return String(cur) !== v.slice(4)
+          if (v.startsWith("lt.")) return Number(cur) < Number(v.slice(3))
+          if (v.startsWith("not.in.")) return !list(v).includes(String(cur))
+          if (v.startsWith("in.")) return list(v).includes(String(cur))
+          return true
+        })
+      const rows = v83.outbox.filter(match)
       if (req.method === "HEAD" || (req.method === "GET" && (req.headers.prefer ?? "").includes("count=exact") && url.searchParams.get("select") === "id")) {
         return send(200, req.method === "HEAD" ? undefined : [], { "content-range": `0-${Math.max(rows.length - 1, 0)}/${rows.length}` })
       }
-      if (req.method === "GET") return send(200, rows.slice(0, Number(url.searchParams.get("limit") ?? 25)))
+      if (req.method === "GET") return send(200, rows.slice(0, Number(url.searchParams.get("limit") ?? 1000)))
       if (req.method === "PATCH") {
-        const r = v83.outbox.find((x) => x.id === val("id"))
-        if (r) Object.assign(r, JSON.parse(body || "{}"))
-        return send(204)
+        const patch = JSON.parse(body || "{}")
+        for (const r of rows) Object.assign(r, patch)
+        return (req.headers.prefer ?? "").includes("return=representation") ? send(200, rows) : send(204)
       }
     }
   }

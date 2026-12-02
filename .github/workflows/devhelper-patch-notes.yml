@@ -1,7 +1,9 @@
-# Dev Helper (v83): patchnoteringar i Slack när main uppdateras.
-# Har en ny "## Nytt i vNN"-rubrik lagts till i README.md postas avsnittet,
-# annars commit-rubrikerna. Kräver repo-hemligheten SLACK_DEV_WEBHOOK_URL
-# (Settings → Secrets and variables → Actions). Utan den görs ingenting.
+# Dev Helper (v83, v85): sparar patchnoteringar när main uppdateras.
+# v85: postar INTE i Slack. Händelsen (ny version från README:s "## Nytt i vNN"
+# eller commit-rubrikerna) sparas på servern och kommer med i nästa samlade
+# "Patch Notes" (schema eller /patchnotes i Slack).
+# Kräver variabeln SECURITY_REPORT_URL och hemligheten SECURITY_REPORT_SECRET
+# (samma som säkerhetskontrollerna). Utan dem görs ingenting.
 name: Dev Helper – patchnoteringar
 
 on:
@@ -20,7 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      SLACK_DEV_WEBHOOK_URL: ${{ secrets.SLACK_DEV_WEBHOOK_URL }}
+      SECURITY_REPORT_URL: ${{ vars.SECURITY_REPORT_URL }}
+      SECURITY_REPORT_SECRET: ${{ secrets.SECURITY_REPORT_SECRET }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,6 +31,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Posta i Slack
-        if: env.SLACK_DEV_WEBHOOK_URL != ''
+      - name: Spara till nästa Patch Notes
+        if: env.SECURITY_REPORT_URL != '' && env.SECURITY_REPORT_SECRET != ''
         run: node scripts/devhelper/patch-notes.mjs "${{ github.event.before }}" "${{ github.sha }}"

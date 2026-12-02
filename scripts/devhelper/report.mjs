@@ -1,46 +1,20 @@
-// Dev Helper (v83): rapporterar säkerhetskontrollerna.
+// Dev Helper (v83, v85): rapporterar säkerhetskontrollerna.
 //   node scripts/devhelper/report.mjs <resultat.json> [--dry-run]
-// - Slack (SLACK_DEV_WEBHOOK_URL): vid fel, när det blir grönt igen och en
-//   sammanfattning på måndagar (eller vid manuell körning).
+// - v85: inget direkt Slack-meddelande. Servern sparar resultatet i Dev Helpers
+//   kö (via SECURITY_REPORT_URL nedan) och det kommer med i nästa "Patch Notes".
 // - GitHub: ett ärende märkt "security-check" öppnas vid fel (nya fel läggs
 //   till som kommentar) och stängs när kontrollerna går igenom (gh + GH_TOKEN).
 // - Adminpanelen: POST till SECURITY_REPORT_URL med SECURITY_REPORT_SECRET –
-//   en röd varning visas tills det är grönt igen.
+//   en röd varning visas tills det är grönt igen, och resultatet köas till Patch Notes.
 import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
-
-import { esc, postSlack } from "./slack.mjs"
 
 const LABEL = "security-check"
 const icon = (s) => (s === "pass" ? "✅" : s === "skip" ? "➖" : "🚨")
 
-export function slackMessage(result, { runUrl, recovered = false }) {
-  const failed = result.checks.filter((c) => c.status === "fail")
-  const head =
-    result.status === "fail"
-      ? `🚨 *Säkerhetskontrollen misslyckades* – ${failed.length} av ${result.checks.length} kontroller`
-      : recovered
-        ? "✅ *Säkerhetskontrollen är grön igen*"
-        : "🛡️ *Veckans säkerhetskontroll: allt grönt*"
-  const lines = (result.status === "fail" ? failed : result.checks).map((c) => `${icon(c.status)} *${esc(c.name)}*${c.detail ? ` – ${esc(c.detail)}` : ""}`)
-  return {
-    text: head.replace(/\*/g, ""),
-    blocks: [
-      { type: "section", text: { type: "mrkdwn", text: head } },
-      { type: "section", text: { type: "mrkdwn", text: lines.join("\n").slice(0, 2900) || "–" } },
-      ...(runUrl ? [{ type: "actions", elements: [{ type: "button", text: { type: "plain_text", text: "Öppna körningen" }, url: runUrl, ...(result.status === "fail" ? { style: "danger" } : {}) }] }] : []),
-    ],
-  }
-}
-
 export function issueBody(result, runUrl) {
   const rows = result.checks.map((c) => `| ${icon(c.status)} | ${c.name} | ${(c.detail ?? "").replace(/\|/g, "\\|")} |`)
   return [`Dev Helpers säkerhetskontroll misslyckades ${result.at ?? ""}.`, "", "| | Kontroll | Detaljer |", "|---|---|---|", ...rows, "", runUrl ? `Körning: ${runUrl}` : ""].join("\n")
-}
-
-/** Ska Slack få ett meddelande? */
-export function shouldPostSlack(status, { wasFailing, manual, weekday }) {
-  return status === "fail" || wasFailing || manual || weekday === 1
 }
 
 function gh(...args) {
@@ -84,12 +58,9 @@ async function main() {
     else if (j.previous === "fail") wasFailing = true
   }
 
-  // Slack.
-  const manual = process.env.GITHUB_EVENT_NAME === "workflow_dispatch"
-  const weekday = new Date().getUTCDay()
-  if (dryRun || shouldPostSlack(result.status, { wasFailing, manual, weekday })) {
-    await postSlack(slackMessage(result, { runUrl, recovered: result.status === "pass" && wasFailing }), { dryRun })
-  }
+  if (dryRun) console.log(JSON.stringify({ status: result.status, checks: result.checks, run_url: runUrl }, null, 2))
+  else if (!reportUrl || !secret) console.log("(SECURITY_REPORT_URL/SECURITY_REPORT_SECRET saknas – resultatet kommer inte med i Patch Notes)")
+  else console.log(`Rapporterat${wasFailing && result.status === "pass" ? " – grönt igen" : ""}; kommer med i nästa Patch Notes.`)
   // Arbetsflödet blir rött när kontrollerna misslyckas.
   if (result.status === "fail") process.exitCode = 1
 }

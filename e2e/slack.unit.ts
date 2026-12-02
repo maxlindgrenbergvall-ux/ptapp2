@@ -1,12 +1,27 @@
-// Enhetstester för Slackbottarna (v83): meddelanden, schema, Google Kalender, webhookar.
+// Enhetstester för Slackbottarna (v83, v85): meddelanden, rapporter, schema, knappar, Google Kalender, signaturer.
 //   NODE_OPTIONS=--conditions=react-server npx tsx --tsconfig tsconfig.json e2e/slack.unit.ts
 import { createVerify, generateKeyPairSync } from "node:crypto"
 
 import { safeEqual } from "@/lib/slack/auth"
 import { calendarIds, eventToMeeting, parseServiceAccount, serviceAccountJwt, subjectFor } from "@/lib/slack/google-calendar"
 import { esc, renderOutbox, swedishTime, swedishWhen, testMessage, type Meeting } from "@/lib/slack/messages"
-import { newCalendarMeetings, planMeetingPosts, stockholmParts } from "@/lib/slack/schedule"
+import { meetingPeople, ownerNames, possessive } from "@/lib/slack/people"
+import {
+  fridayReport,
+  morningReport,
+  parseButtonValue,
+  patchNotes,
+  patchNotesPreview,
+  personButtons,
+  personMeetings,
+  scopeRange,
+  sundayReport,
+  type DevlogEvent,
+  type PipelineSummary,
+} from "@/lib/slack/reports"
+import { addDays, dueReports, isoWeek, mondayOf, reportConfig, reportRanges, stockholmMidnight, stockholmParts } from "@/lib/slack/schedule"
 import { webhookUrl } from "@/lib/slack/send"
+import { isSlackResponseUrl, slackSignature, verifySlackRequest } from "@/lib/slack/verify"
 
 let failed = 0
 const check = (ok: boolean, name: string, detail?: unknown) => {
@@ -30,22 +45,16 @@ const unknown = renderOutbox("pt_signup", { name: "Bo", from_crm: false }, CRM)!
 check(unknown.text.startsWith("👋") && json(unknown).includes("Inte i CRM:et") && !json(unknown).includes("lead="), "pt_signup okänd PT")
 check(renderOutbox("pt_signup", { name: "X", from_crm: true, lead_id: "L1" }, null)!.blocks.every((b) => b.type !== "actions"), "ingen knapp utan CRM-adress")
 
-const crmMeeting = renderOutbox("meeting_booked", { source: "crm", lead_id: "L2", name: "Cia", gym: "SATS", start: "2026-12-04T09:00:00Z", booked_by: "Max" }, CRM)!
-check(crmMeeting.text.startsWith("📅 Nytt samtal bokat: Cia"), "CRM-samtal bokat", crmMeeting.text)
-check(json(crmMeeting).includes("Bokat av Max"), "CRM-samtal: bokat av")
-check(renderOutbox("meeting_booked", { source: "crm", name: "Cia", start: "2026-12-04T09:00:00Z", rescheduled: true }, CRM)!.text.includes("ombokat"), "CRM-samtal ombokat")
-const gcal = renderOutbox("meeting_booked", { source: "gcal", id: "e1", title: "Demo med Gymkedjan", start: "2026-12-04T13:00:00Z", end: "2026-12-04T13:30:00Z", meetUrl: "https://meet.google.com/abc", attendees: 3 }, CRM)!
-check(gcal.text.startsWith("📅 Nytt möte: Demo med Gymkedjan"), "kalendermöte bokat")
-check(json(gcal).includes("Gå med i mötet") && json(gcal).includes("3 deltagare"), "kalendermöte: länk och deltagare")
-
-const m1: Meeting = { source: "crm", id: "L3", leadId: "L3", title: "Dan", start: "2026-12-04T08:00:00Z" }
-const m2: Meeting = { source: "gcal", id: "e2", title: "Investerare", start: "2026-12-04T12:00:00Z", end: "2026-12-04T13:00:00Z" }
-const digest = renderOutbox("meetings_digest", { date: "2026-12-04T07:00:00Z", meetings: [m1, m2], tomorrow: 1 }, CRM)!
-check(digest.text === "Dagens möten: 2 st", "dagens möten", digest.text)
-check(json(digest).includes("09:00") && json(digest).includes("13:00–14:00") && json(digest).includes("I morgon: 1 möte"), "dagens möten: tider och i morgon")
-check(renderOutbox("meetings_digest", { date: "2026-12-04T07:00:00Z", meetings: [] }, CRM)!.text.includes("inga"), "dagens möten: inga")
-const rem = renderOutbox("meeting_reminder", { ...m2, now: "2026-12-04T11:50:00Z" }, CRM)!
-check(rem.text === "⏰ Om 10 min: Investerare", "påminnelse", rem.text)
+// v85: inga inlägg om enskilda möten.
+const m1: Meeting = { source: "crm", id: "L3", leadId: "L3", title: "Dan", start: "2026-12-04T08:00:00Z", owners: ["simon@coavira.fit"] }
+const m2: Meeting = { source: "gcal", id: "e2", title: "Investerare", start: "2026-12-04T12:00:00Z", end: "2026-12-04T13:00:00Z", owners: ["max@coavira.fit", "simon@coavira.fit"] }
+check(renderOutbox("meeting_booked", { source: "crm", lead_id: "L2", name: "Cia", start: "2026-12-04T09:00:00Z" }, CRM) === null, "bokat samtal postas inte (v85)")
+check(renderOutbox("meeting_booked", { source: "gcal", id: "e1", title: "Demo", start: "2026-12-04T13:00:00Z" }, CRM) === null, "nytt kalendermöte postas inte")
+check(renderOutbox("meeting_reminder", { ...m2, now: "2026-12-04T11:50:00Z" }, CRM) === null, "påminnelser postas inte")
+check(renderOutbox("meetings_digest", { date: "2026-12-04T07:00:00Z", meetings: [m1] }, CRM) === null, "gamla dagens möten postas inte")
+const rendered = renderOutbox("rendered", { text: "a &amp; b", blocks: [{ type: "section" }] }, CRM)!
+check(rendered.text === "a &amp; b" && rendered.blocks.length === 1, "färdig rapport skickas som den är (ingen dubbel-escape)")
+check(renderOutbox("rendered", { text: 1 }, CRM) === null, "trasig rapport → null")
 check(renderOutbox("pt_activated", { name: "Eva", from_crm: true, lead_id: "L9" }, CRM)!.text.includes("aktiverad"), "pt_activated")
 check(renderOutbox("okänd", {}, CRM) === null, "okänd typ → null")
 
@@ -53,32 +62,135 @@ const tm = testMessage(new Date("2026-12-04T07:00:00Z"), [m2, m1], 2, [])
 check(tm.text.startsWith("🧪") && JSON.stringify(tm).includes("2 kommande möten") && JSON.stringify(tm).includes("Nästa: *Dan*"), "testmeddelande", tm)
 check(JSON.stringify(testMessage(new Date(), [], 1, ["kalender x: 404"])).includes("1 fel"), "testmeddelande visar fel")
 
-// --- schema ---
+// --- schema (svensk tid) ---
 const fri0745 = new Date("2026-12-04T06:45:00Z") // fre 07:45 svensk tid
-check(json(stockholmParts(fri0745)) === json({ date: "2026-12-04", weekday: 5, hour: 7, minute: 45 }), "stockholmParts", stockholmParts(fri0745))
+check(json(stockholmParts(fri0745)) === json({ date: "2026-12-04", weekday: 5, hour: 7, minute: 45, second: 0 }), "stockholmParts", stockholmParts(fri0745))
 check(stockholmParts(new Date("2026-07-01T22:30:00Z")).date === "2026-07-02", "stockholmParts sommartid")
-const meetings: Meeting[] = [
-  m1,
-  m2,
-  { source: "gcal", id: "e3", title: "Nästa dag", start: "2026-12-05T09:00:00Z" },
-  { source: "gcal", id: "e4", title: "Snart", start: "2026-12-04T06:55:00Z" },
-]
-const plan = planMeetingPosts(fri0745, meetings)
-const dig = plan.find((p) => p.kind === "meetings_digest")
-check(dig?.key === "digest:2026-12-04", "digest-nyckel", dig?.key)
-check((dig?.payload.meetings as Meeting[]).length === 3 && dig?.payload.tomorrow === 1, "digest: dagens och morgondagens", dig?.payload)
-check(json(plan.filter((p) => p.kind === "meeting_reminder").map((p) => p.key)) === json([`remind:gcal:e4:${Date.parse("2026-12-04T06:55:00Z")}`]), "påminnelse bara inom 15 min")
-check(!planMeetingPosts(new Date("2026-12-04T06:00:00Z"), meetings).some((p) => p.kind === "meetings_digest"), "ingen digest före 07:30")
-check(!planMeetingPosts(new Date("2026-12-04T11:30:00Z"), meetings).some((p) => p.kind === "meetings_digest"), "ingen digest efter lunch")
-check(!planMeetingPosts(new Date("2026-12-05T08:00:00Z"), meetings).some((p) => p.kind === "meetings_digest"), "ingen digest på lördag")
-check(!planMeetingPosts(fri0745, [{ ...m2, id: "ad", allDay: true, start: "2026-12-04T06:50:00Z" }]).some((p) => p.kind === "meeting_reminder"), "ingen påminnelse för heldag")
-const fresh = newCalendarMeetings(fri0745, [
-  { ...m2, created: "2026-12-04T06:00:00Z" },
-  { ...m2, id: "old", created: "2026-11-01T00:00:00Z" },
-  { ...m2, id: "past", start: "2026-12-04T06:00:00Z", created: "2026-12-04T05:00:00Z" },
-  { ...m1, created: "2026-12-04T06:00:00Z" },
-], new Date("2026-12-02T06:45:00Z"))
-check(json(fresh.map((f) => f.key)) === json([`gcal:e2:${Date.parse(m2.start)}`]), "nya kalendermöten: bara nya, kommande och från Google", fresh.map((f) => f.key))
+check(stockholmMidnight("2026-12-04").toISOString() === "2026-12-03T23:00:00.000Z", "midnatt vintertid", stockholmMidnight("2026-12-04"))
+check(stockholmMidnight("2026-07-02").toISOString() === "2026-07-01T22:00:00.000Z", "midnatt sommartid")
+check(stockholmMidnight("2026-03-29").toISOString() === "2026-03-28T23:00:00.000Z" && stockholmMidnight("2026-03-30").toISOString() === "2026-03-29T22:00:00.000Z", "midnatt runt omställningen")
+check(addDays("2026-12-30", 3) === "2027-01-02" && addDays("2026-03-01", -1) === "2026-02-28", "addDays")
+check(mondayOf("2026-12-06") === "2026-11-30" && mondayOf("2026-12-07") === "2026-12-07" && mondayOf("2026-12-04") === "2026-11-30", "mondayOf (söndag hör till veckan innan)")
+check(isoWeek("2026-12-04") === 49 && isoWeek("2026-12-07") === 50 && isoWeek("2027-01-01") === 53, "ISO-vecka", [isoWeek("2026-12-04"), isoWeek("2027-01-01")])
+
+const cfg = reportConfig({})
+check(json(cfg) === json({ morningHour: 7, sundayHour: 18, fridayHour: 20, patchnotesWeekday: 5, patchnotesHour: 16 }), "standardtider", cfg)
+check(reportConfig({ SUNDAY_REPORT_HOUR: "17", MORNING_REPORT_HOUR: "25", PATCHNOTES_WEEKDAY: "off" }).sundayHour === 17, "tiden går att ändra i env")
+check(reportConfig({ MORNING_REPORT_HOUR: "25" }).morningHour === 7 && reportConfig({ PATCHNOTES_WEEKDAY: "off" }).patchnotesWeekday === null, "ogiltig tid → standard, off → inga schemalagda patch notes")
+const kinds = (iso: string, c = cfg) => dueReports(new Date(iso), c).map((r) => r.key)
+check(json(kinds("2026-12-04T05:55:00Z")) === json([]), "fre 06:55: inget")
+check(json(kinds("2026-12-04T06:05:00Z")) === json(["report:morning:2026-12-04"]), "fre 07:05: morgonrapport", kinds("2026-12-04T06:05:00Z"))
+check(json(kinds("2026-12-04T08:50:00Z")) === json(["report:morning:2026-12-04"]), "försenad körning 09:50 skickar ändå")
+check(json(kinds("2026-12-04T09:05:00Z")) === json([]), "10:05: för sent för morgonrapporten")
+check(json(kinds("2026-12-05T06:05:00Z")) === json([]), "lördag: ingen morgonrapport")
+check(json(kinds("2026-12-04T15:10:00Z")) === json(["report:patchnotes:2026-12-04"]), "fre 16:10: Patch Notes")
+check(json(kinds("2026-12-04T19:05:00Z")) === json(["report:friday:2026-12-04"]), "fre 20:05: veckoanalys")
+check(json(kinds("2026-12-06T17:05:00Z")) === json(["report:sunday:2026-12-06"]), "sön 18:05: söndagsrapport")
+check(json(kinds("2026-06-05T18:05:00Z")) === json(["report:friday:2026-06-05"]), "sommartid: fre 20:05 = 18:05 UTC")
+check(json(kinds("2026-12-04T15:10:00Z", { ...cfg, patchnotesWeekday: null })) === json([]), "Patch Notes avstängda på schema")
+const sunRanges = reportRanges("sunday", "2026-12-06", new Date("2026-12-06T17:05:00Z"))
+check(sunRanges[0].from.toISOString() === "2026-11-29T23:00:00.000Z" && sunRanges[1].from.toISOString() === "2026-12-06T23:00:00.000Z" && sunRanges[1].to.toISOString() === "2026-12-13T23:00:00.000Z", "söndag: veckan som gått + kommande vecka", sunRanges)
+
+// --- personer och knappar ---
+const people = meetingPeople({ SLACK_MEETING_PEOPLE: "Simon=Simon@coavira.fit, Max=max@coavira.fit, Trasig=inte-en-epost" })
+check(json(people) === json([{ key: "simon", name: "Simon", emails: ["simon@coavira.fit"] }, { key: "max", name: "Max", emails: ["max@coavira.fit"] }]), "SLACK_MEETING_PEOPLE", people)
+check(json(meetingPeople({ GOOGLE_CALENDAR_IDS: "max@coavira.fit,team@group.calendar.google.com,simon.s@coavira.fit" }).map((p) => p.name)) === json(["Max", "Simon"]), "standard: personkalendrarna")
+check(possessive("Simon") === "Simons" && possessive("Max") === "Max" && possessive("Agnes") === "Agnes", "Simons möten / Max möten")
+check(json(ownerNames(["MAX@coavira.fit", "okänd@x.se"], people)) === json(["Max"]), "ägarnamn")
+const buttons = personButtons(people, "day", "2026-12-04")! as { elements: { action_id: string; value: string; text: { text: string } }[] }
+check(json(buttons.elements.map((e) => e.text.text)) === json(["Simons möten", "Max möten"]), "knapparnas text")
+check(json(buttons.elements.map((e) => e.action_id)) === json(["meetings_person:simon", "meetings_person:max"]), "action_id per person")
+check(!buttons.elements[0].value.includes("@"), "ingen e-post i knappens värde")
+check(json(parseButtonValue(buttons.elements[1].value)) === json({ p: "max", s: "day", d: "2026-12-04" }), "parseButtonValue")
+check(parseButtonValue('{"p":"max","s":"year","d":"2026-12-04"}') === null && parseButtonValue('{"p":"MAX!","s":"day","d":"2026-12-04"}') === null && parseButtonValue("x") === null && parseButtonValue('{"p":"max","s":"day","d":"2026-13-45"}') === null, "ogiltiga värden avvisas")
+check(scopeRange({ s: "week", d: "2026-12-07" }).to.toISOString() === "2026-12-13T23:00:00.000Z", "veckans intervall")
+
+// --- rapporterna ---
+const allDayEv: Meeting = { source: "gcal", id: "ad", title: "Ledig", start: "2026-12-04T12:00:00Z", allDay: true, owners: ["max@coavira.fit"] }
+const morning = morningReport({ date: "2026-12-04", meetings: [m2, m1, allDayEv, { source: "gcal", id: "x", title: "I morgon", start: "2026-12-05T09:00:00Z" }], people, crmBase: CRM })
+const mj = json(morning)
+check(morning.text === "☀️ Dagens möten: 2 möten", "morgonrapport: antal (heldag räknas inte)", morning.text)
+check(mj.includes("fredag 4 december") && mj.includes("Simon 2 · Max 1") && mj.includes("09:00") && mj.includes("13:00–14:00"), "morgonrapport: dag, per person och tider", mj)
+check(mj.includes("meetings_person:simon") && mj.includes("Knapparna visar listan bara för dig") && !mj.includes("I morgon"), "morgonrapport: knappar, bara dagens möten")
+check(mj.includes("Max, Simon") || mj.includes("Simon, Max"), "morgonrapport: vem som har mötet")
+const empty = morningReport({ date: "2026-12-04", meetings: [], people, crmBase: CRM })
+check(empty.text.includes("inga bokade") && json(empty).includes("Inga bokade möten idag"), "morgonrapport: 0 möten")
+
+const now = new Date("2026-12-06T17:05:00Z")
+const pipeline: PipelineSummary = {
+  new_leads: 4,
+  moves: [
+    { from: "new", to: "qualified", count: 3 },
+    { from: "meeting", to: "customer", count: 1 },
+  ],
+  won: 1,
+  lost: 2,
+  converted: 1,
+  calls_booked: 3,
+  calls_held: 2,
+  no_shows: 1,
+  dms_sent: 20,
+  replies: 5,
+  by_status: { new: 30, qualified: 4, customer: 2 },
+}
+const sunday = sundayReport({
+  date: "2026-12-06",
+  now,
+  lastWeek: [m1, m2, { ...m1, id: "ns", noShow: true }],
+  nextWeek: [
+    { source: "gcal", id: "n1", title: "Mån", start: "2026-12-07T08:00:00Z", owners: ["max@coavira.fit"] },
+    { source: "crm", id: "n2", title: "Ons", start: "2026-12-09T13:30:00Z", owners: ["simon@coavira.fit"] },
+    { source: "crm", id: "n3", title: "Ons 2", start: "2026-12-09T09:00:00Z", owners: ["simon@coavira.fit"] },
+  ],
+  pipeline,
+  people,
+  crmBase: CRM,
+})
+const sj = json(sunday)
+check(sunday.text === "🗓️ Veckoöversikt: 3 möten bokade kommande vecka", "söndagsrapport: text", sunday.text)
+check(sj.includes("vecka 50") && sj.includes("v. 49") && sj.includes("2 möten genomförda (Simon 2 · Max 1)") && sj.includes("4 nya leads") && sj.includes("1 ny kund"), "söndagsrapport: veckan som gått", sj)
+check(sj.includes("Mån 7 dec:* 1 möte – 09:00") && sj.includes("Ons 9 dec:* 2 möten – 10:00, 14:30") && sj.includes("(Simon 2 · Max 1)"), "söndagsrapport: kommande vecka per dag")
+check(sj.includes('\\"s\\":\\"week\\",\\"d\\":\\"2026-12-07\\"'), "söndagsknapparna gäller kommande vecka")
+
+const friday = fridayReport({ date: "2026-12-04", now: new Date("2026-12-04T19:05:00Z"), week: [m1, m2, allDayEv, { ...m1, id: "ns", noShow: true }, { source: "gcal", id: "u", title: "Utan ägare", start: "2026-12-03T09:00:00Z" }], pipeline, people })
+const fj = json(friday)
+check(friday.text.startsWith("📊 Veckoanalys v. 49: 3 genomförda möten, 4 nya leads"), "veckoanalys: text", friday.text)
+check(fj.includes("*Simon:* 2") && fj.includes("*Max:* 1") && fj.includes("*Övriga:* 1") && fj.includes("1 CRM-samtal uteblev"), "veckoanalys: per person", fj)
+check(fj.includes("Ny lead → Kvalificerad: *3*") && fj.includes("Vunna (kund): *1*") && fj.includes("Förlorade (ej aktuell): *2*") && fj.includes("Förflyttningar mellan steg (4)"), "veckoanalys: pipelinen", fj)
+check(json(fridayReport({ date: "2026-12-04", now, week: [], pipeline: null, people })).includes("kunde inte läsas"), "veckoanalys: utan pipeline")
+
+const pv = { p: "simon", s: "day" as const, d: "2026-12-04" }
+const simon = personMeetings({ person: people[0], value: pv, meetings: [m1, m2, allDayEv], people, crmBase: CRM, now: fri0745 })
+check(simon.text === "Simons möten: 2 möten" && json(simon).includes("idag, fredag 4 december") && !json(simon).includes("Ledig"), "Simons möten idag", simon)
+const maxDay = personMeetings({ person: people[1], value: { ...pv, p: "max" }, meetings: [m1], people, crmBase: CRM, now: fri0745 })
+check(maxDay.text === "Max möten: inga" && json(maxDay).includes("Max har inga möten bokade den dagen"), "0 möten", maxDay)
+const maxWeek = personMeetings({ person: people[1], value: { p: "max", s: "week", d: "2026-12-07" }, meetings: [{ ...m2, start: "2026-12-08T12:00:00Z", end: null }, { ...m2, id: "z", start: "2026-12-20T12:00:00Z" }], people, crmBase: CRM, now })
+check(maxWeek.text === "Max möten: 1 möte" && json(maxWeek).includes("vecka 50") && json(maxWeek).includes("Tisdag 8 december"), "veckovy grupperad per dag", maxWeek)
+
+// --- Patch Notes ---
+const ev0 = (e: Partial<DevlogEvent>): DevlogEvent => ({ type: "changes", title: "x", at: "2026-12-01T10:00:00Z", ...e })
+check(patchNotes([], fri0745) === null, "inga händelser → inget meddelande")
+const notes = patchNotes(
+  [
+    ev0({ type: "release", title: "v85: Rapporter", body: "*Bättre* bottar", url: "https://github.com/o/r/blob/abc/README.md", items: [{ text: "v85: rapporter", url: "https://github.com/o/r/commit/1" }, { text: "fix: knappar <b>", url: "https://github.com/o/r/commit/2" }], at: "2026-12-02T10:00:00Z" }),
+    ev0({ items: [{ text: "Snabbare listor", url: "https://github.com/o/r/commit/3" }, { text: "fix: knappar <b>", url: "https://github.com/o/r/commit/2" }] }),
+    ev0({ type: "security", title: "grön", status: "pass", at: "2026-12-03T03:17:00Z" }),
+    ev0({ type: "security", title: "röd", status: "fail", url: "https://github.com/o/r/actions/runs/9", checks: [{ name: "npm audit", status: "fail", detail: "1 high" }, { name: "RLS", status: "pass" }], at: "2026-12-04T03:17:00Z" }),
+  ],
+  fri0745
+)!
+const nj = json(notes)
+check(notes.text === "📝 Patch Notes: 1 version, 1 fix, 1 ändring, 2 säkerhetskontroller", "Patch Notes: sammanfattning", notes.text)
+check(nj.includes("4 händelser sedan tis 1 dec") && nj.includes("v85: Rapporter") && nj.includes("*Bättre* bottar"), "Patch Notes: version", nj)
+check(nj.includes("🐛 *Fixar*") && nj.includes("fix: knappar &lt;b&gt;") && nj.split("fix: knappar").length === 2, "Patch Notes: fixar en gång, escapade")
+check(nj.includes("Snabbare listor") && !nj.includes("• <https://github.com/o/r/commit/1|v85: rapporter>"), "Patch Notes: ändringar (versionens egna commits listas inte)")
+check(nj.includes("2 körningar · 1 ✅ · 1 🚨") && nj.includes("🚨 *röd*") && nj.includes("*npm audit* – 1 high") && !nj.includes("*RLS*"), "Patch Notes: säkerhet", nj)
+check(notes.blocks.length <= 50 && notes.blocks.every((b) => !b.text || json(b.text).length < 3100), "Patch Notes: inom Slacks gränser")
+const many = patchNotes(Array.from({ length: 120 }, (_, i) => ev0({ items: [{ text: `ändring ${i}` }] })), fri0745)!
+check(many.blocks.length <= 50 && json(many).includes("…och 100 till"), "Patch Notes: många händelser kortas")
+const preview = patchNotesPreview(notes, 4)
+check(json(preview).includes('"action_id":"patchnotes_send"') && json(preview).includes("bara du ser den"), "förhandsvisning med knapp")
+check(json(patchNotesPreview(null, 0)).includes("Inga nya händelser"), "förhandsvisning: tomt")
 
 // --- Google Kalender ---
 const ev = eventToMeeting(
@@ -92,8 +204,10 @@ const ev = eventToMeeting(
     attendees: [{ self: true, responseStatus: "accepted" }, { responseStatus: "needsAction" }, { resource: true }],
     created: "2026-12-01T00:00:00Z",
   },
+  "max@coavira.fit",
   "max@coavira.fit"
 )!
+check(json(ev.owners) === json(["max@coavira.fit"]), "kalendermöte: ägare = kalendern")
 check(ev.title === "Säljmöte" && ev.meetUrl === "https://meet.google.com/x" && ev.attendees === 2 && ev.organizer === "max", "eventToMeeting", ev)
 check(eventToMeeting({ id: "c", status: "cancelled", start: { dateTime: "2026-12-04T10:00:00Z" } }, null) === null, "inställt möte hoppas över")
 check(eventToMeeting({ id: "d", attendees: [{ self: true, responseStatus: "declined" }], start: { dateTime: "2026-12-04T10:00:00Z" } }, null) === null, "nekat möte hoppas över")
@@ -130,6 +244,19 @@ check(webhookUrl("dev", { SLACK_DEV_WEBHOOK_URL: "https://evil.example/services/
 check(webhookUrl("dev", { SLACK_DEV_WEBHOOK_URL: "http://localhost:9/x" }) === null, "localhost avvisas som standard")
 check(webhookUrl("dev", { SLACK_DEV_WEBHOOK_URL: "http://localhost:9/x", SLACK_WEBHOOK_ALLOW_LOCAL: "1" }) === "http://localhost:9/x", "localhost i test")
 check(webhookUrl("meetings", {}) === null, "saknad webhook")
+check(isSlackResponseUrl("https://hooks.slack.com/actions/T1/123/abc") && !isSlackResponseUrl("https://evil.example/actions/x") && !isSlackResponseUrl("http://localhost:1/x", {}), "response_url bara till Slack")
+
+// --- Slack-signaturer ---
+const SECRET = "8f742231b10e8888abcd99yyyzzz85a5"
+const body = "token=x&command=%2Fpatchnotes&text="
+const nowSec = 1_800_000_000
+const hdr = (sig: string, ts = String(nowSec)) => new Headers({ "x-slack-request-timestamp": ts, "x-slack-signature": sig })
+const env = { SLACK_DEV_SIGNING_SECRET: SECRET, SLACK_MEETINGS_SIGNING_SECRET: "en-annan-hemlighet-1234" }
+check(verifySlackRequest(hdr(slackSignature(SECRET, String(nowSec), body)), body, ["meetings", "dev"], nowSec, env) === "dev", "giltig signatur → rätt app")
+check(verifySlackRequest(hdr(slackSignature(SECRET, String(nowSec), body)), body + "x", ["meetings", "dev"], nowSec, env) === null, "ändrad kropp avvisas")
+check(verifySlackRequest(hdr(slackSignature(SECRET, String(nowSec - 600), body), String(nowSec - 600)), body, ["dev"], nowSec, env) === null, "gammal tidsstämpel avvisas")
+check(verifySlackRequest(hdr(slackSignature(SECRET, String(nowSec), body)), body, ["meetings"], nowSec, env) === null, "fel app avvisas")
+check(verifySlackRequest(hdr(slackSignature(SECRET, String(nowSec), body)), body, ["dev"], nowSec, { SLACK_DEV_SIGNING_SECRET: "kort" }) === null, "för kort hemlighet = avstängt")
 check(safeEqual("abc", "abc") && !safeEqual("abc", "abd") && !safeEqual("abc", "abcd"), "safeEqual")
 
 console.log(failed ? `\n${failed} fel` : "\nAlla Slack-tester ok")

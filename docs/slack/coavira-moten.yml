@@ -1,8 +1,10 @@
-# Slack-appens manifest för "Coavira Möten" (v83).
+# Slack-appens manifest för "Coavira Möten" (v83, v85).
 # api.slack.com/apps → Create New App → From a manifest → välj workspacet → klistra in.
+# Finns appen redan: appen → App Manifest → ersätt med det här → Save Changes.
+# Byt coavira-crm.vercel.app om CRM:et ligger på en annan adress.
 display_information:
   name: Coavira Möten
-  description: Bokade möten, dagens möten och PT:er från CRM:et som skapar konto
+  description: Morgonrapport, söndagsöversikt och veckoanalys av möten och pipeline
   background_color: "#0f766e"
 features:
   bot_user:
@@ -13,6 +15,9 @@ oauth_config:
     bot:
       - incoming-webhook
 settings:
+  interactivity:
+    is_enabled: true
+    request_url: https://coavira-crm.vercel.app/api/crm/slack/interactive
   org_deploy_enabled: false
   socket_mode_enabled: false
   token_rotation_enabled: false

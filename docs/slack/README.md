@@ -1,17 +1,25 @@
-# Slackbottarna (v83)
+# Slackbottarna (v83, v85)
 
-Två bottar, var sin Slack-app med en inkommande webhook. Inga tokens, ingen AI
+Två bottar, var sin Slack-app med en inkommande webhook. Inga bot-tokens, ingen AI
 och inga e-postadresser eller telefonnummer skickas till Slack.
+
+**v85: inget spam.** Bottarna postar inte längre löpande notiser – bara schemalagda
+sammanfattningar (all tid i `Europe/Stockholm`):
 
 | Bot | Kanal (förslag) | Postar | Körs av |
 |---|---|---|---|
-| **Dev Helper** | `#dev` | Patchnoteringar när main uppdateras (README-avsnittet "Nytt i vNN", annars commit-rubrikerna). Säkerhetskontrollen varje natt: vid fel, när det blir grönt igen och en sammanfattning på måndagar. | GitHub Actions |
-| **Coavira Möten** | `#möten` | Nya CRM-samtal och Google Kalender-möten, "Dagens möten" vardagar 07:30, påminnelse 15 min innan, PT:er som skapar konto (🎉 om de finns i CRM:et) och PT:er som blir aktiverade. | `GET /api/crm/slack/tick` var 10:e minut |
+| **Coavira Möten** | `#möten` | **Morgonrapport** vardagar 07:00 (dagens möten). **Söndagsrapport** 18:00 (veckan som gått + kommande vecka). **Veckoanalys** fredagar 20:00 (genomförda möten per person + hur leads rört sig i pipelinen). Plus PT:er som skapar konto / blir aktiverade. | `GET /api/crm/slack/tick` var 10:e minut |
+| **Dev Helper** | `#dev` | **Patch Notes** – nya versioner, fixar, ändringar och nattens säkerhetskontroller samlade i *ett* meddelande, fredagar 16:00 eller när någon skriver `/patchnotes`. | Händelserna köas av GitHub Actions; utskicket av tick-rutten eller `/patchnotes` |
+
+Morgon- och söndagsrapporten har knapparna **Simons möten** och **Max möten**. Ett klick
+visar personens möten (dagens resp. kommande veckans) som ett *ephemeral*-meddelande –
+bara den som klickade ser listan, inget postas i kanalen.
 
 ## 1. Skapa Slack-apparna
 
 1. Gå till <https://api.slack.com/apps> → **Create New App** → **From a manifest**.
 2. Välj workspacet och klistra in [`dev-helper.yml`](dev-helper.yml). Skapa.
+   (Finns appen redan: appen → **App Manifest** → klistra in → **Save Changes**.)
 3. Klicka på appen → vänstermenyn **Features → Incoming Webhooks** → slå på
    **Activate Incoming Webhooks** (uppe till höger) → längst ner **Add New Webhook** → välj `#dev`
    → **Allow**. Kopiera adressen under "Webhook URL" (`https://hooks.slack.com/services/…`). Den är hemlig.
@@ -19,22 +27,56 @@ och inga e-postadresser eller telefonnummer skickas till Slack.
 4. Gör samma sak med [`coavira-moten.yml`](coavira-moten.yml) och kanalen `#möten`.
 5. Lägg gärna till en ikon under **Basic Information → Display Information**.
 
+### Knappar och `/patchnotes` (v85)
+
+Manifesten slår på det här, men kontrollera i varje app:
+
+- **Interactivity & Shortcuts** → *Interactivity* **On**, Request URL
+  `https://<CRM-adressen>/api/crm/slack/interactive` (samma adress för båda apparna).
+- Endast Dev Helper: **Slash Commands** → `/patchnotes`, Request URL
+  `https://<CRM-adressen>/api/crm/slack/commands`. Kräver omfånget `commands` –
+  Slack ber dig installera om appen (**Install App → Reinstall to Workspace**).
+- **Basic Information → App Credentials → Signing Secret** → kopiera till Vercel
+  (`SLACK_MEETINGS_SIGNING_SECRET` resp. `SLACK_DEV_SIGNING_SECRET`, se 3). Utan dem svarar
+  rutterna 404 och knapparna gör ingenting.
+
+`/patchnotes` – skicka nu och töm kön · `/patchnotes preview` – förhandsvisa (bara du ser den,
+med knappen *Skicka till kanalen*) · `/patchnotes status` – hur många händelser som väntar.
+
 ## 2. Databasen
 
-Kör migrationen `supabase/migrations/20261206000000_v83_slack_bots.sql` (efter v82) i
-Supabase (SQL Editor eller `supabase db push`).
+Kör migrationerna i ordning i Supabase (SQL Editor eller `supabase db push`):
+`20261206000000_v83_slack_bots.sql`, `20261207000000_v84_analytics_cleanup.sql`,
+`20261208000000_v85_slack_reports.sql`.
+
+v85 sparar vem som bokade varje CRM-samtal (`crm_leads.meeting_booked_by`), loggar varje
+statusbyte i `crm_status_changes` (för veckoanalysen) och slutar lägga enskilda bokningar i kön.
 
 ## 3. Servern (Vercel – projektet där CRM:et körs)
 
 | Variabel | Värde |
 |---|---|
 | `SLACK_MEETINGS_WEBHOOK_URL` | Webhooken för Coavira Möten |
-| `SLACK_DEV_WEBHOOK_URL` | Webhooken för Dev Helper (valfri på servern) |
+| `SLACK_DEV_WEBHOOK_URL` | Webhooken för Dev Helper – **krävs på servern från v85** (Patch Notes skickas härifrån) |
+| `SLACK_MEETINGS_SIGNING_SECRET` | Coavira Mötens *Signing Secret* (knapparna) |
+| `SLACK_DEV_SIGNING_SECRET` | Dev Helpers *Signing Secret* (`/patchnotes`) |
 | `CRON_SECRET` | Lång slumpad sträng (minst 16 tecken), t.ex. `openssl rand -hex 32` |
 | `SECURITY_REPORT_SECRET` | En annan lång slumpad sträng |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | Tjänstkontots JSON-nyckel (se 5) |
 | `GOOGLE_CALENDAR_IDS` | Kalendrarna, kommaseparerade, t.ex. `max@coavira.fit,simon@coavira.fit` |
 | `GOOGLE_DELEGATION` | `1` med domänomfattande delegering (se 5b) |
+
+Valfria (v85):
+
+| Variabel | Standard | |
+|---|---|---|
+| `SLACK_MEETING_PEOPLE` | personkalendrarna i `GOOGLE_CALENDAR_IDS` | Knapparna, t.ex. `Simon=simon@coavira.fit,Max=max@coavira.fit` |
+| `MORNING_REPORT_HOUR` | `7` | Morgonrapporten (vardagar) |
+| `SUNDAY_REPORT_HOUR` | `18` | Söndagsrapporten |
+| `FRIDAY_REPORT_HOUR` | `20` | Veckoanalysen (fredagar) |
+| `PATCHNOTES_WEEKDAY` | `5` | Veckodag för Patch Notes (0 = sön … 6 = lör), `off` = bara `/patchnotes` |
+| `PATCHNOTES_HOUR` | `16` | Klockslag för Patch Notes |
+| `SLACK_PATCHNOTES_USERS` | alla | Slack-användar-id:n (`U…`) som får skicka med `/patchnotes` |
 
 Ingen av dem får börja med `NEXT_PUBLIC_`. `SUPABASE_SERVICE_ROLE_KEY` behövs (finns redan).
 
@@ -44,23 +86,25 @@ Ingen av dem får börja med `NEXT_PUBLIC_`. `SUPABASE_SERVICE_ROLE_KEY` behövs
 
 | Namn | Värde |
 |---|---|
-| `SLACK_DEV_WEBHOOK_URL` | Webhooken för Dev Helper |
 | `CRON_SECRET` | Samma som på servern |
 | `SECURITY_REPORT_SECRET` | Samma som på servern |
+
+`SLACK_DEV_WEBHOOK_URL` behövs inte längre i GitHub (v85) och kan tas bort där.
 
 **Variables**
 
 | Namn | Värde |
 |---|---|
 | `SLACK_TICK_URL` | `https://<CRM-adressen>/api/crm/slack/tick` |
-| `SECURITY_REPORT_URL` | `https://<CRM-adressen>/api/crm/security-report` |
+| `SECURITY_REPORT_URL` | `https://<CRM-adressen>/api/crm/security-report` (patchnoteringarna skickas till `/api/crm/devlog` på samma adress) |
 | `SECURITY_CHECK_URLS` | Valfri, standard `https://coavira.fit,https://ptapp2.vercel.app` |
 
 Arbetsflödena gör ingenting förrän respektive hemlighet finns. Prova med
-**Actions → Mötesboten / Dev Helper – säkerhetskontroll → Run workflow**.
+**Actions → Mötesboten → Run workflow** och välj en rapport under *Skicka en rapport nu*
+(`morning`, `sunday`, `friday` eller `patchnotes`).
 
-GitHubs schemalagda körningar kan bli några minuter sena. Påminnelserna tar
-hänsyn till det (15-minutersfönstret) och samma sak postas aldrig två gånger.
+GitHubs schemalagda körningar kan bli några minuter sena. En rapport skickas ändå om
+körningen kommer inom tre timmar efter utsatt tid, och aldrig två gånger samma dag.
 
 ## 5. Google Kalender
 
@@ -115,8 +159,10 @@ Inställda möten och möten man tackat nej till hoppas över. Ett möte som fin
 
 Inga attacker eller skanningar mot produktionen, bara vanliga GET-anrop och DNS-uppslag.
 
-Vid fel: Slack, ett GitHub-ärende märkt `security-check` och en röd varning överst i
+Vid fel: ett GitHub-ärende märkt `security-check` och en röd varning överst i
 adminpanelen. När kontrollerna går igenom igen stängs ärendet och varningen försvinner.
+Varje körning hamnar i Dev Helpers kö och sammanfattas i nästa Patch Notes (v85) –
+inget eget Slack-meddelande per körning.
 
 Lokalt: `node scripts/devhelper/run-checks.mjs out.json --offline` och
 `node scripts/devhelper/report.mjs out.json --dry-run`.

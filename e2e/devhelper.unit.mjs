@@ -1,11 +1,11 @@
 // Enhetstester för Dev Helper-skripten (v83).
 //   node e2e/devhelper.unit.mjs
 import { missingHeaders } from "../scripts/devhelper/http-checks.mjs"
-import { buildMessage, newVersionHeadings, sectionOf } from "../scripts/devhelper/patch-notes.mjs"
-import { issueBody, shouldPostSlack, slackMessage } from "../scripts/devhelper/report.mjs"
+import { buildEvent, newVersionHeadings, sectionOf } from "../scripts/devhelper/patch-notes.mjs"
+import { issueBody } from "../scripts/devhelper/report.mjs"
 import { auditSummary, dbSummary } from "../scripts/devhelper/run-checks.mjs"
 import { scanText } from "../scripts/devhelper/scan-secrets.mjs"
-import { isSlackWebhook, markdownToMrkdwn, sections } from "../scripts/devhelper/slack.mjs"
+import { devlogUrl, isSlackWebhook, markdownToMrkdwn, sections } from "../scripts/devhelper/slack.mjs"
 
 let failed = 0
 const check = (ok, name, detail) => {
@@ -28,10 +28,13 @@ const readme = "# App\n\n## Nytt i v83: Slack\n\nBottar.\n- en\n\n## Nytt i v82:
 check(sectionOf(readme, "## Nytt i v83: Slack") === "Bottar.\n- en", "sectionOf", sectionOf(readme, "## Nytt i v83: Slack"))
 check(sectionOf(readme, "## Saknas") === null, "sectionOf saknas")
 const commits = [{ sha: "a".repeat(40), subject: "v83: <bottar>" }]
-const rel = buildMessage({ heading: "## Nytt i v83: Slack", body: "Bottar.", commits, repoUrl: "https://github.com/o/r", after: "b".repeat(40) })
-check(rel.text === "🚀 Ny version: v83: Slack" && rel.blocks[0].type === "header", "patchnoteringar med README-avsnitt", rel.text)
-const plain = buildMessage({ heading: null, body: null, commits, repoUrl: "https://github.com/o/r", after: "b".repeat(40) })
-check(plain.text.includes("1 ny ändring") && json(plain).includes("&lt;bottar&gt;"), "patchnoteringar utan avsnitt")
+const rel = buildEvent({ heading: "## Nytt i v83: Slack", body: "Bottar **nu**.", commits, repoUrl: "https://github.com/o/r", after: "b".repeat(40) })
+check(rel.type === "release" && rel.title === "v83: Slack" && rel.body === "Bottar *nu*." && rel.commit === "b".repeat(40), "version → devlog-händelse", rel)
+check(rel.items[0].url === `https://github.com/o/r/commit/${"a".repeat(40)}` && rel.items[0].text === "v83: <bottar>", "commits som punkter (escapas av servern)")
+const plain = buildEvent({ heading: null, body: null, commits, repoUrl: "https://github.com/o/r", after: "b".repeat(40) })
+check(plain.type === "changes" && plain.title === "1 ny ändring på main" && plain.items.length === 1, "ändringar utan avsnitt", plain)
+check(devlogUrl("https://crm.example/api/crm/security-report") === "https://crm.example/api/crm/devlog", "devlog-adressen härleds")
+check(devlogUrl("http://crm.example/x") === null && devlogUrl("") === null, "bara https")
 
 // Hemligheter (testvärdena byggs ihop så att filen själv inte innehåller dem)
 const live = "sk_" + "live_" + "4eC39HqLyjWDarjtT1zdp7dc"
@@ -51,15 +54,7 @@ check(json(missingHeaders(new Headers({ "strict-transport-security": "max-age=60
 
 // Rapporten
 const fail = { status: "fail", checks: [{ name: "npm audit", status: "fail", detail: "1 high | x" }, { name: "RLS", status: "pass" }] }
-const pass = { status: "pass", checks: [{ name: "npm audit", status: "pass" }] }
-check(slackMessage(fail, { runUrl: "https://gh/run" }).text.includes("misslyckades – 1 av 2"), "Slack vid fel")
-check(json(slackMessage(fail, { runUrl: "https://gh/run" })).includes('"style":"danger"'), "Slack vid fel: röd knapp")
-check(slackMessage(pass, { recovered: true }).text.includes("grön igen"), "Slack när det blir grönt")
 check(issueBody(fail, "https://gh/run").includes("1 high \\| x"), "ärendet escapar |")
-check(shouldPostSlack("fail", { wasFailing: false, manual: false, weekday: 3 }), "postar vid fel")
-check(shouldPostSlack("pass", { wasFailing: true, manual: false, weekday: 3 }), "postar när det blir grönt")
-check(!shouldPostSlack("pass", { wasFailing: false, manual: false, weekday: 3 }), "tyst en vanlig grön dag")
-check(shouldPostSlack("pass", { wasFailing: false, manual: false, weekday: 1 }), "måndagssammanfattning")
 
 console.log(failed ? `\n${failed} fel` : "\nAlla Dev Helper-tester ok")
 process.exit(failed ? 1 : 0)

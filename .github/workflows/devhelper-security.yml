@@ -2,10 +2,11 @@
 #   npm audit, hemligheter i repot, RLS-/databastesterna mot en tom Postgres,
 #   typkontroll och passiva kontroller av den publika sajten (headers, TLS,
 #   adminpanelen, SPF/DMARC/DKIM). Inga attacker mot produktionen.
-# Vid fel: Slack (SLACK_DEV_WEBHOOK_URL), ett GitHub-ärende märkt
-# "security-check" och en röd varning i adminpanelen (SECURITY_REPORT_URL +
-# SECURITY_REPORT_SECRET). Grönt igen: ärendet stängs och varningen försvinner.
-# Måndagar postas en sammanfattning även när allt är grönt.
+# Vid fel: ett GitHub-ärende märkt "security-check" och en röd varning i
+# adminpanelen (SECURITY_REPORT_URL + SECURITY_REPORT_SECRET). Grönt igen:
+# ärendet stängs och varningen försvinner.
+# v85: inget eget Slack-meddelande – varje körning köas och kommer med i nästa
+# samlade "Patch Notes" från Dev Helper.
 name: Dev Helper – säkerhetskontroll
 
 on:
@@ -39,7 +40,6 @@ jobs:
       PGUSER: postgres
       PGPASSWORD: postgres
       GH_TOKEN: ${{ github.token }}
-      SLACK_DEV_WEBHOOK_URL: ${{ secrets.SLACK_DEV_WEBHOOK_URL }}
       SECURITY_REPORT_URL: ${{ vars.SECURITY_REPORT_URL }}
       SECURITY_REPORT_SECRET: ${{ secrets.SECURITY_REPORT_SECRET }}
       SECURITY_CHECK_URLS: ${{ vars.SECURITY_CHECK_URLS }}

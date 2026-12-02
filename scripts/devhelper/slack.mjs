@@ -1,23 +1,37 @@
-// Gemensamt för Dev Helper-skripten (v83): Slack-webhook och Markdown → Slack.
-// Webhooken kommer från SLACK_DEV_WEBHOOK_URL (GitHub-hemlighet). Saknas den
-// skrivs meddelandet bara ut.
+// Gemensamt för Dev Helper-skripten (v83, v85): händelsekön och Markdown → Slack.
 
 export const isSlackWebhook = (url) => typeof url === "string" && /^https:\/\/hooks\.slack\.com\/(services|workflows|triggers)\/[\w/-]+$/.test(url.trim())
 
-/** Skickar till Slack (eller skriver ut med --dry-run / utan webhook). Returnerar true om det postades. */
-export async function postSlack(message, { webhook = process.env.SLACK_DEV_WEBHOOK_URL, dryRun = false } = {}) {
-  if (dryRun || !webhook) {
-    console.log(JSON.stringify(message, null, 2))
-    if (!dryRun) console.log("(SLACK_DEV_WEBHOOK_URL saknas – inget postades)")
+/**
+ * v85: Dev Helper postar inte direkt i Slack. Händelser skickas till servern
+ * (POST /api/crm/devlog) och kommer med i nästa samlade "Patch Notes".
+ * Adressen härleds från SECURITY_REPORT_URL (samma server och hemlighet).
+ * Utan inställning, eller med --dry-run, skrivs händelsen bara ut.
+ */
+export function devlogUrl(reportUrl = process.env.SECURITY_REPORT_URL) {
+  const raw = reportUrl?.trim()
+  if (!raw) return null
+  try {
+    const u = new URL("/api/crm/devlog", raw)
+    return u.protocol === "https:" || process.env.SLACK_WEBHOOK_ALLOW_LOCAL === "1" ? u.toString() : null
+  } catch {
+    return null
+  }
+}
+
+export async function postDevlog(event, { url = devlogUrl(), secret = process.env.SECURITY_REPORT_SECRET, dryRun = false } = {}) {
+  if (dryRun || !url || !secret?.trim()) {
+    console.log(JSON.stringify(event, null, 2))
+    if (!dryRun) console.log("(SECURITY_REPORT_URL/SECURITY_REPORT_SECRET saknas – inget sparades)")
     return false
   }
-  if (!isSlackWebhook(webhook) && process.env.SLACK_WEBHOOK_ALLOW_LOCAL !== "1") throw new Error("SLACK_DEV_WEBHOOK_URL är inte en Slack-webhook")
-  const res = await fetch(webhook.trim(), {
+  const res = await fetch(url, {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ ...message, unfurl_links: false, unfurl_media: false }),
+    headers: { authorization: `Bearer ${secret.trim()}`, "content-type": "application/json" },
+    body: JSON.stringify(event),
   })
-  if (!res.ok) throw new Error(`Slack svarade ${res.status}: ${(await res.text()).slice(0, 200)}`)
+  if (!res.ok) throw new Error(`Servern svarade ${res.status}: ${(await res.text()).slice(0, 200)}`)
+  console.log("Sparad till nästa Patch Notes.")
   return true
 }
 

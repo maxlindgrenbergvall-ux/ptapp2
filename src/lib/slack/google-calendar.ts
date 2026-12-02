@@ -104,7 +104,7 @@ type GEvent = {
 }
 
 /** Google-händelse → möte. Inställda och sådana man tackat nej till hoppas över. */
-export function eventToMeeting(e: GEvent, calendar: string | null): (Meeting & { created?: string | null }) | null {
+export function eventToMeeting(e: GEvent, calendar: string | null, calendarOwner: string | null = null): (Meeting & { created?: string | null }) | null {
   if (e.status === "cancelled") return null
   if (e.attendees?.some((a) => a.self && a.responseStatus === "declined")) return null
   const allDay = Boolean(e.start?.date && !e.start?.dateTime)
@@ -125,12 +125,13 @@ export function eventToMeeting(e: GEvent, calendar: string | null): (Meeting & {
     attendees: e.attendees?.filter((a) => !a.resource).length ?? 0,
     organizer: who,
     created: e.created ?? null,
+    owners: calendarOwner ? [calendarOwner.toLowerCase()] : [],
   }
 }
 
 /**
  * Möten i alla delade kalendrar mellan from och to. Samma möte i flera
- * kalendrar (t.ex. båda grundarna bjudna) räknas en gång.
+ * kalendrar (t.ex. båda grundarna bjudna) räknas en gång, med båda som ägare.
  */
 export async function fetchCalendarMeetings(from: Date, to: Date): Promise<{ meetings: (Meeting & { created?: string | null })[]; errors: string[] }> {
   const sa = parseServiceAccount(process.env.GOOGLE_SERVICE_ACCOUNT_JSON)
@@ -150,20 +151,36 @@ export async function fetchCalendarMeetings(from: Date, to: Date): Promise<{ mee
       errors.push(`${id}: ${e instanceof Error ? e.message : String(e)}`)
       continue
     }
-    const url = new URL(`${apiBase()}/calendar/v3/calendars/${encodeURIComponent(id)}/events`)
-    url.search = new URLSearchParams({ singleEvents: "true", orderBy: "startTime", timeMin: from.toISOString(), timeMax: to.toISOString(), maxResults: "100" }).toString()
-    const res = await fetch(url, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000) })
-    if (!res.ok) {
-      errors.push(`${id}: ${res.status}`)
-      continue
-    }
-    const j = (await res.json()) as { items?: GEvent[]; summary?: string }
-    for (const e of j.items ?? []) {
-      const m = eventToMeeting(e, j.summary ?? id.split("@")[0])
-      if (!m) continue
-      // iCalUID är samma i alla kalendrar; id kan skilja sig. Nyckel: titel + start.
-      const key = `${m.title}|${m.start}`
-      if (!seen.has(key)) seen.set(key, m)
+    // Personkalendrar ägs av personen (för "Simons möten"); gemensamma av ingen.
+    const owner = isSharedCalendar(id) ? null : id
+    let pageToken: string | undefined
+    for (let page = 0; page < 4; page++) {
+      const url = new URL(`${apiBase()}/calendar/v3/calendars/${encodeURIComponent(id)}/events`)
+      url.search = new URLSearchParams({
+        singleEvents: "true",
+        orderBy: "startTime",
+        timeMin: from.toISOString(),
+        timeMax: to.toISOString(),
+        maxResults: "250",
+        ...(pageToken ? { pageToken } : {}),
+      }).toString()
+      const res = await fetch(url, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000) })
+      if (!res.ok) {
+        errors.push(`${id}: ${res.status}`)
+        break
+      }
+      const j = (await res.json()) as { items?: GEvent[]; summary?: string; nextPageToken?: string }
+      for (const e of j.items ?? []) {
+        const m = eventToMeeting(e, j.summary ?? id.split("@")[0], owner)
+        if (!m) continue
+        // iCalUID är samma i alla kalendrar; id kan skilja sig. Nyckel: titel + start.
+        const key = `${m.title}|${m.start}`
+        const prev = seen.get(key)
+        if (!prev) seen.set(key, m)
+        else for (const o of m.owners ?? []) if (!prev.owners?.includes(o)) prev.owners = [...(prev.owners ?? []), o]
+      }
+      pageToken = j.nextPageToken
+      if (!pageToken) break
     }
   }
   return { meetings: [...seen.values()], errors }

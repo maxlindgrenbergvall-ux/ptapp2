@@ -585,6 +585,27 @@ Varukorgen och köpdialogen visar *Serviceavgift (5 %)* eller *Serviceavgift (10
 - **Kontroll före inloggning:** appen kontrollerar igen innan webbläsaren öppnas, och visar annars ett vänligt fel med hänvisning till e-post och lösenord.
 - **Ingen uppkoppling:** går inställningarna inte att läsa visas båda knapparna som förut.
 
+## Nytt i v85: Slackbottarna slutar spamma – schemalagda rapporter och knappar
+
+Inga löpande notiser längre. Båda bottarna skickar sammanfattningar på fasta tider (svensk tid). Inställning: [docs/slack/README.md](docs/slack/README.md).
+
+**Coavira Möten** (`#möten`)
+- ☀️ **Morgonrapport** vardagar 07:00: antal möten idag, per person och med tider.
+- 🗓️ **Söndagsrapport** 18:00: veckan som gått i korthet och allt som är bokat kommande vecka, dag för dag.
+- 📊 **Veckoanalys** fredagar 20:00: genomförda möten (Simon/Max) och pipelinen – nya leads, vunna, förlorade, samtal, utskick och alla förflyttningar mellan steg.
+- Morgon- och söndagsrapporten har knapparna **Simons möten** och **Max möten**. Ett klick visar personens möten bara för den som klickade (ephemeral), inget postas i kanalen. 0 möten ger ett tydligt svar.
+- Inga inlägg när ett möte bokas, ombokas eller börjar. PT:er som skapar konto eller blir aktiverade annonseras som förut.
+- Tiderna ändras med `MORNING_REPORT_HOUR`, `SUNDAY_REPORT_HOUR` och `FRIDAY_REPORT_HOUR`.
+
+**Dev Helper** (`#dev`)
+- Inga meddelanden efter varje säkerhetskontroll eller push. Allt sparas i en kö (`slack_outbox`, `kind = 'devlog'`).
+- 📝 **Patch Notes**: nya versioner, fixar, ändringar och säkerhetskontroller i *ett* meddelande. Skickas fredagar 16:00 (`PATCHNOTES_WEEKDAY`/`PATCHNOTES_HOUR`, `off` = bara manuellt) eller med `/patchnotes` i Slack. `/patchnotes preview` förhandsvisar med knappen *Skicka till kanalen*. Skickade händelser markeras och kommer aldrig med igen.
+- GitHub-ärendet och den röda varningen i adminpanelen vid fel finns kvar.
+
+Nytt i Slack-apparna: *Interactivity* (båda) och slash-kommandot `/patchnotes` (Dev Helper), se manifesten i `docs/slack/`. Nya variabler på servern: `SLACK_MEETINGS_SIGNING_SECRET`, `SLACK_DEV_SIGNING_SECRET` och `SLACK_DEV_WEBHOOK_URL`.
+
+**Migration:** `supabase/migrations/20261208000000_v85_slack_reports.sql` · **Tester:** `supabase/tests/rls_v85.test.sql`, `e2e/slack.unit.ts`, `e2e/devhelper.unit.mjs`, `e2e/v85-slack.test.mjs`
+
 ## Nytt i v84: rättvisare statistik i adminpanelen
 
 - **"Betalande PT" rättat.** Siffran räknade klienter med *något* betalt köp, även Stripes testköp och 0-kronorsposterna från v11 (pass från före betalning i appen). Nu räknas bara riktiga köp, och texten säger vad det är: "X har köpt PT". PT-brickan visar dessutom hur många PT:er som har sålt minst ett paket.

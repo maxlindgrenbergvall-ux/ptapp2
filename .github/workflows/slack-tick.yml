@@ -1,6 +1,8 @@
-# Mötesboten (v83): anropar GET /api/crm/slack/tick var 10:e minut. Rutten
-# postar nya möten, dagens möten (vardagar 07:30), påminnelser 15 min innan
-# och PT:er från CRM:et som skapar konto. Inga tokens eller AI – bara ett anrop.
+# Slackbottarna (v83, v85): anropar GET /api/crm/slack/tick var 10:e minut.
+# v85: inga inlägg om enskilda möten. Rutten skickar i stället (svensk tid):
+# morgonrapport vardagar 07:00, söndagsrapport 18:00, veckoanalys fredagar 20:00
+# och Dev Helpers Patch Notes (fredagar 16:00), plus PT:er som skapar konto.
+# Inga tokens eller AI – bara ett anrop.
 # Kräver repo-variabeln SLACK_TICK_URL (t.ex. https://<crm-adressen>/api/crm/slack/tick)
 # och hemligheten CRON_SECRET (samma som på servern). Utan dem görs ingenting.
 name: Mötesboten
@@ -14,8 +16,18 @@ on:
         description: Skicka ett testmeddelande till mötes-kanalen
         type: boolean
         default: false
+      report:
+        description: Skicka en rapport nu (test)
+        type: choice
+        default: ingen
+        options: [ingen, morning, sunday, friday, patchnotes]
 
 permissions: {}
+
+# Två körningar samtidigt kunde skicka samma rapport två gånger.
+concurrency:
+  group: slack-tick
+  cancel-in-progress: false
 
 jobs:
   tick:
@@ -29,5 +41,9 @@ jobs:
         if: env.SLACK_TICK_URL != '' && env.CRON_SECRET != ''
         run: |
           url="$SLACK_TICK_URL"
-          if [ "${{ inputs.test }}" = "true" ]; then url="$url?test=1"; fi
+          sep="?"
+          if [ "${{ inputs.test }}" = "true" ]; then url="$url?test=1"; sep="&"; fi
+          case "${{ inputs.report }}" in
+            morning|sunday|friday|patchnotes) url="$url${sep}report=${{ inputs.report }}" ;;
+          esac
           curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$url"

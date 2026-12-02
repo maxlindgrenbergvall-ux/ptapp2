@@ -2,10 +2,9 @@
  * Slackmeddelanden (v83) – rena funktioner som bygger Block Kit-meddelanden.
  *
  * Två bottar, var sin Slack-app med en inkommande webhook:
- *   "Coavira Möten" (SLACK_MEETINGS_WEBHOOK_URL): bokade möten, dagens möten,
- *     påminnelser och PT:er som skapar konto eller blir aktiverade.
- *   "Dev Helper" (SLACK_DEV_WEBHOOK_URL): patchnoteringar och säkerhetskontroller
- *     (skickas från GitHub Actions, se scripts/devhelper/).
+ *   "Coavira Möten" (SLACK_MEETINGS_WEBHOOK_URL): schemalagda rapporter (v85,
+ *     se reports.ts) och PT:er som skapar konto eller blir aktiverade.
+ *   "Dev Helper" (SLACK_DEV_WEBHOOK_URL): samlade "Patch Notes" (v85).
  *
  * Inga e-postadresser eller telefonnummer skickas till Slack.
  */
@@ -30,16 +29,16 @@ export const swedishDay = (iso: string) =>
 /** Slack-text: & < > måste escapas. */
 export const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
-const section = (text: string): SlackBlock => ({ type: "section", text: { type: "mrkdwn", text } })
-const context = (parts: string[]): SlackBlock | null =>
+export const section = (text: string): SlackBlock => ({ type: "section", text: { type: "mrkdwn", text } })
+export const context = (parts: string[]): SlackBlock | null =>
   parts.length ? { type: "context", elements: [{ type: "mrkdwn", text: parts.join("  ·  ") }] } : null
 const button = (label: string, url: string): SlackBlock => ({
   type: "actions",
   elements: [{ type: "button", text: { type: "plain_text", text: label, emoji: true }, url }],
 })
-const compact = (blocks: (SlackBlock | null | false | "" | undefined)[]) => blocks.filter(Boolean) as SlackBlock[]
+export const compact = (blocks: (SlackBlock | null | false | "" | undefined)[]) => blocks.filter(Boolean) as SlackBlock[]
 
-const leadUrl = (crmBase: string | null, leadId: unknown) => (crmBase && leadId ? `${crmBase}/admin/leads?lead=${encodeURIComponent(String(leadId))}` : null)
+export const leadUrl = (crmBase: string | null, leadId: unknown) => (crmBase && leadId ? `${crmBase}/admin/leads?lead=${encodeURIComponent(String(leadId))}` : null)
 const igLink = (handle: unknown) => (handle ? `<https://instagram.com/${encodeURIComponent(String(handle))}|@${esc(handle)}>` : null)
 
 export type Meeting = {
@@ -57,13 +56,17 @@ export type Meeting = {
   calendar?: string | null
   attendees?: number
   organizer?: string | null
+  /** v85: e-postadresserna till de som äger mötet (kalendern det låg i / den som bokade samtalet). */
+  owners?: string[]
+  /** v85: CRM-samtalet loggades som uteblivet. */
+  noShow?: boolean
 }
 
-const meetingLine = (m: Meeting, crmBase: string | null) => {
+export const meetingLine = (m: Meeting, crmBase: string | null, who: string[] = []) => {
   const time = m.allDay ? "Heldag" : `${swedishTime(m.start)}${m.end ? `–${swedishTime(m.end)}` : ""}`
   const url = m.source === "crm" ? leadUrl(crmBase, m.leadId) : m.htmlUrl
   const title = url ? `<${url}|${esc(m.title)}>` : esc(m.title)
-  const extra = [m.source === "crm" ? "CRM-samtal" : null, m.meetUrl ? `<${m.meetUrl}|Videolänk>` : null, m.location ? esc(m.location) : null].filter(Boolean)
+  const extra = [who.length ? esc(who.join(", ")) : null, m.source === "crm" ? "CRM-samtal" : null, m.noShow ? "uteblev" : null, m.meetUrl ? `<${m.meetUrl}|Videolänk>` : null, m.location ? esc(m.location) : null].filter(Boolean)
   return `• *${time}*  ${title}${extra.length ? `  _(${extra.join(" · ")})_` : ""}`
 }
 
@@ -71,7 +74,8 @@ const meetingLine = (m: Meeting, crmBase: string | null) => {
 export function renderOutbox(kind: string, p: Record<string, unknown>, crmBase: string | null): SlackMessage | null {
   const m = render(kind, p, crmBase)
   // Notistexten tolkas också av Slack – escapa den (den innehåller ingen formatering).
-  return m && { ...m, text: esc(m.text) }
+  // Färdiga rapporter är redan escapade.
+  return m && (kind === "rendered" ? m : { ...m, text: esc(m.text) })
 }
 
 function render(kind: string, p: Record<string, unknown>, crmBase: string | null): SlackMessage | null {
@@ -118,62 +122,16 @@ function render(kind: string, p: Record<string, unknown>, crmBase: string | null
         ]),
       }
     }
-    case "meeting_booked": {
-      const start = String(p.start ?? "")
-      if (p.source === "crm") {
-        const url = leadUrl(crmBase, p.lead_id)
-        const where = [p.gym, p.city].filter(Boolean).map(esc).join(", ")
-        return {
-          text: `📅 ${p.rescheduled ? "Samtal ombokat" : "Nytt samtal bokat"}: ${p.name} ${start ? swedishWhen(start) : ""}`,
-          blocks: compact([
-            section(`📅 *${p.rescheduled ? "Samtal ombokat" : "Nytt samtal bokat"}:* ${esc(p.name)}${where ? ` (${where})` : ""}\n*${start ? swedishWhen(start) : "Tid saknas"}*`),
-            context([p.booked_by ? `Bokat av ${esc(p.booked_by)}` : null, p.instagram ? igLink(p.instagram) : null, "CRM"].filter(Boolean) as string[]),
-            url && button("Öppna leaden", url),
-          ]),
-        }
-      }
-      const m = p as unknown as Meeting
-      return {
-        text: `📅 Nytt möte: ${m.title} ${start ? swedishWhen(start) : ""}`,
-        blocks: compact([
-          section(`📅 *Nytt möte bokat:* ${esc(m.title)}\n*${m.allDay ? `${swedishDay(start)} (heldag)` : swedishWhen(start)}${m.end && !m.allDay ? `–${swedishTime(m.end)}` : ""}*`),
-          context(
-            [
-              m.organizer ? `Bokat av ${esc(m.organizer)}` : null,
-              m.attendees ? `${m.attendees} deltagare` : null,
-              m.location ? esc(m.location) : null,
-              m.calendar ? `Kalender: ${esc(m.calendar)}` : null,
-            ].filter(Boolean) as string[]
-          ),
-          m.meetUrl ? button("Gå med i mötet", m.meetUrl) : m.htmlUrl ? button("Öppna i kalendern", m.htmlUrl) : null,
-        ]),
-      }
-    }
-    case "meetings_digest": {
-      const meetings = (p.meetings as Meeting[] | undefined) ?? []
-      const day = swedishDay(String(p.date ?? new Date().toISOString()))
-      const head = `☀️ *Dagens möten – ${day}*`
-      if (!meetings.length) return { text: `Dagens möten: inga bokade`, blocks: [section(`${head}\nInga bokade möten idag. 🙌`)] }
-      return {
-        text: `Dagens möten: ${meetings.length} st`,
-        blocks: compact([
-          section(`${head}\n${meetings.length} ${meetings.length === 1 ? "möte" : "möten"} idag:`),
-          section(meetings.map((m) => meetingLine(m, crmBase)).join("\n").slice(0, 2900)),
-          p.tomorrow ? context([`I morgon: ${p.tomorrow} ${p.tomorrow === 1 ? "möte" : "möten"}`]) : null,
-        ]),
-      }
-    }
-    case "meeting_reminder": {
-      const m = p as unknown as Meeting
-      const mins = Math.max(0, Math.round((Date.parse(m.start) - Date.parse(String(p.now ?? new Date().toISOString()))) / 60_000))
-      const url = m.source === "crm" ? leadUrl(crmBase, m.leadId) : null
-      return {
-        text: `⏰ Om ${mins} min: ${m.title}`,
-        blocks: compact([
-          section(`⏰ *Om ${mins} min:* ${esc(m.title)} kl. ${swedishTime(m.start)}${m.source === "crm" ? "  _(CRM-samtal)_" : ""}`),
-          m.meetUrl ? button("Gå med i mötet", m.meetUrl) : url ? button("Öppna leaden", url) : null,
-        ]),
-      }
+    // v85: inga inlägg om enskilda möten längre – morgon-, söndags- och
+    // fredagsrapporterna ersätter dem. Gamla poster i kön markeras som skickade.
+    case "meeting_booked":
+    case "meeting_reminder":
+    case "meetings_digest":
+      return null
+    // v85: färdigbyggda rapporter (src/lib/slack/reports.ts).
+    case "rendered": {
+      if (typeof p.text !== "string" || !Array.isArray(p.blocks)) return null
+      return { text: p.text, blocks: p.blocks as SlackBlock[] }
     }
     default:
       return null
