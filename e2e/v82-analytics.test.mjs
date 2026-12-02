@@ -45,8 +45,12 @@ check(/\d.*kr$/.test(await value("kpi-revenue")), "intäkt denna månad i kronor
 check(/GMV/.test(await p.getByTestId("kpi-revenue").textContent()), "GMV visas som sekundär siffra")
 check(/\d.*kr$/.test(await value("kpi-forecast")), "prognos för månaden", await value("kpi-forecast"))
 check(/\d/.test(await value("kpi-active-now")), "aktiva nu")
-check(/%/.test(await value("kpi-churn")), "churn i procent", await value("kpi-churn"))
-check(/%/.test(await value("kpi-conversion")), "konvertering besök → konto", await value("kpi-conversion"))
+// v84: fyra nyckeltal under huvudsiffrorna (churn och dagliga/veckoaktiva som undertext).
+check((await p.locator('section[aria-label="Nyckeltal"] > *').count()) === 4, "fyra nyckeltal", await p.locator('section[aria-label="Nyckeltal"] > *').count())
+check(/churn \d.*%/.test(await p.getByTestId("kpi-plus").textContent()), "churn visas under Coavira+", await p.getByTestId("kpi-plus").textContent())
+check(/i dag/.test(await p.getByTestId("kpi-mau").textContent()), "DAU/WAU under aktiva användare")
+check(/har köpt PT/.test(await p.getByTestId("kpi-clients").textContent()), "klienter som köpt PT (inte \"betalande PT\")")
+check(/har sålt/.test(await p.getByTestId("kpi-pts").textContent()), "PT:er som sålt")
 
 // Fem grafer (recharts ritar SVG).
 await p.waitForFunction(() => document.querySelectorAll(".recharts-surface").length >= 5)
@@ -75,6 +79,12 @@ await p.getByTestId("analytics-period").getByRole("radio", { name: "7 d" }).clic
 await p.waitForFunction(() => /7 dagar/.test(document.body.textContent))
 check(/4 steg|Besökare/.test(await p.getByTestId("funnel").textContent()), "tratten visas")
 check(/Coavira\+/.test(await p.getByTestId("funnel").textContent()), "tratten slutar i Coavira+")
+// v84: ingen stapel sticker ut ur tratten.
+const funnelOverflow = await p.evaluate(() => {
+  const f = document.querySelector('[data-testid="funnel"]').getBoundingClientRect()
+  return Math.max(...[...document.querySelectorAll('[data-testid="funnel"] li .h-full')].map((b) => b.getBoundingClientRect().right - f.right))
+})
+check(funnelOverflow <= 1, "tratten håller sig inom kortet", funnelOverflow)
 
 const cls = await p.evaluate(() => window.__cls)
 check(cls < 0.05, "inga layoutskiften (CLS < 0,05)", cls)
@@ -98,6 +108,8 @@ if (shots) await mp.screenshot({ path: `${shots}/v82-statistik-mobil.png`, fullP
 // ------------------------------------------------- 3. spårningen ---
 const track = await p.request.post(`${base}/api/track/pageview`, { data: { event: "pageview", path: "/" } })
 check(track.status() === 204, "pageview svarar 204", track.status())
+const track2 = await p.request.post(`${base}/api/lp/v`, { data: { event: "pageview", path: "/" } })
+check(track2.status() === 204, "v84: neutrala adressen /api/lp/v svarar 204", track2.status())
 const bad = await p.request.post(`${base}/api/track/pageview`, { data: "inte json" })
 check(bad.status() === 204, "trasig kropp svarar också 204 (inget sparas)")
 const lp = await ctx.newPage()

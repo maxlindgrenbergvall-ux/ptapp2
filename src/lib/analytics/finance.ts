@@ -47,7 +47,7 @@ export type Analytics = {
   }
   traffic: {
     daily: { date: string; visitors: number; views: number }[]
-    totals: { visitors: number; views: number; cta_signup: number; cta_find_pt: number }
+    totals: { visitors: number; views: number; cta_signup: number; cta_find_pt: number; /** v84 */ last_view_at?: string | null }
     sources: { source: string; visitors: number }[]
     funnel: { signups: number; booked_pt: number; plus: number }
   }
@@ -71,7 +71,7 @@ export type Analytics = {
     monthly: { period: string; new: number; churned: number }[]
   }
   kpis: {
-    pts: { total: number; marketplace: number; activated: number; onboarding: number }
+    pts: { total: number; marketplace: number; activated: number; onboarding: number; /** v84: sålt minst ett riktigt paket */ selling?: number }
     clients: { total: number; paying_pt: number; plus: number; free: number }
   }
 }

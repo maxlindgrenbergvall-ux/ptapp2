@@ -117,7 +117,7 @@ export function demoAnalytics(periodDays: number, now = new Date()): Analytics {
     },
     traffic: {
       daily: traffic,
-      totals: { visitors, views: traffic.reduce((s, d) => s + d.views, 0), cta_signup: Math.round(visitors * 0.11), cta_find_pt: Math.round(visitors * 0.18) },
+      totals: { visitors, views: traffic.reduce((s, d) => s + d.views, 0), cta_signup: Math.round(visitors * 0.11), cta_find_pt: Math.round(visitors * 0.18), last_view_at: new Date().toISOString() },
       sources: [
         { source: "google.com", visitors: Math.round(visitors * 0.41) },
         { source: "instagram", visitors: Math.round(visitors * 0.27) },
@@ -130,6 +130,6 @@ export function demoAnalytics(periodDays: number, now = new Date()): Analytics {
     activity: { active_now: { trainer: 6, client: 41 }, dau: activity.at(-1)!.trainer + activity.at(-1)!.client, wau: 1120, mau: 2380, daily: activity },
     growth: { weekly, monthly },
     plus: { active: plusActive, new_this_month: 38, churned_this_month: 11, cancelled_this_month: 17, avg_lifetime_days: 214, monthly: plusMonthly },
-    kpis: { pts: { total: 64, marketplace: 41, activated: 45, onboarding: 19 }, clients: { total: 2610, paying_pt: 486, plus: plusActive, free: 1790 } },
+    kpis: { pts: { total: 64, marketplace: 41, activated: 45, onboarding: 19, selling: 33 }, clients: { total: 2610, paying_pt: 486, plus: plusActive, free: 1790 } },
   }
 }

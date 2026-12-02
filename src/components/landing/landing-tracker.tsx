@@ -9,6 +9,13 @@ import { ctaFor, type TrackEvent } from "@/lib/analytics/tracking"
  * öppnas och ett klick på "Skapa konto" / "Hitta PT". Inget sparas i
  * webbläsaren; servern räknar besökare med en hash som byts varje dygn.
  */
+/**
+ * v84: neutral adress – annonsblockerare (uBlock/EasyPrivacy, Brave) stoppar
+ * adresser som /track/ och /pageview, och då registrerades inga besök alls.
+ * /api/track/pageview finns kvar för äldre sidor i webbläsarens cache.
+ */
+const ENDPOINT = "/api/lp/v"
+
 export function LandingTracker() {
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -22,9 +29,9 @@ export function LandingTracker() {
     const send = (event: TrackEvent) => {
       const body = JSON.stringify({ ...base, event })
       try {
-        if (navigator.sendBeacon?.("/api/track/pageview", new Blob([body], { type: "text/plain" }))) return
+        if (navigator.sendBeacon?.(ENDPOINT, new Blob([body], { type: "text/plain" }))) return
       } catch {}
-      void fetch("/api/track/pageview", { method: "POST", body, keepalive: true }).catch(() => {})
+      void fetch(ENDPOINT, { method: "POST", body, keepalive: true }).catch(() => {})
     }
     send("pageview")
     const onClick = (e: MouseEvent) => {

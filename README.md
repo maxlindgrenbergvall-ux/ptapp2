@@ -585,6 +585,16 @@ Varukorgen och köpdialogen visar *Serviceavgift (5 %)* eller *Serviceavgift (10
 - **Kontroll före inloggning:** appen kontrollerar igen innan webbläsaren öppnas, och visar annars ett vänligt fel med hänvisning till e-post och lösenord.
 - **Ingen uppkoppling:** går inställningarna inte att läsa visas båda knapparna som förut.
 
+## Nytt i v84: rättvisare statistik i adminpanelen
+
+- **"Betalande PT" rättat.** Siffran räknade klienter med *något* betalt köp, även Stripes testköp och 0-kronorsposterna från v11 (pass från före betalning i appen). Nu räknas bara riktiga köp, och texten säger vad det är: "X har köpt PT". PT-brickan visar dessutom hur många PT:er som har sålt minst ett paket.
+- **Testköp syns inte som intäkt.** Stripe-köp i testläge (`cs_test_…`) sparas som SANDBOX och räknas inte i intäkt, MRR eller prognos. Redan sparade testköp flyttas.
+- **Tratten** skalas mot det största steget och sticker aldrig ut ur kortet. Saknas besök visas en varning med datum för senaste registrerade besöket.
+- **Besöksräkningen** skickas till `/api/lp/v` i stället för `/api/track/pageview`, som annonsblockerare stoppade. Den gamla adressen finns kvar.
+- **Färre brickor:** fyra nyckeltal under huvudsiffrorna (PT:er i Hitta PT, Klienter, Coavira+, Aktiva användare). Churn, DAU och WAU står som undertext. ARPU, PT-aktivering och klickräknarna är borttagna.
+
+**Migration:** `supabase/migrations/20261207000000_v84_analytics_cleanup.sql` · **Tester:** `supabase/tests/rls_v84.test.sql`, `e2e/v82-analytics.test.mjs`
+
 ## Nytt i v83: Slackbottar – Dev Helper och Coavira Möten
 
 Två Slackbottar till vårt workspace, var sin Slack-app med en inkommande webhook. Inställning steg för steg: [docs/slack/README.md](docs/slack/README.md).

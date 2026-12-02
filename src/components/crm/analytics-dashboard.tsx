@@ -8,17 +8,13 @@
  */
 import {
   Activity,
-  BadgePercent,
-  CalendarClock,
   CircleDollarSign,
   Crown,
   Dumbbell,
   Info,
-  Landmark,
   LineChart as LineIcon,
   RefreshCw,
   TrendingUp,
-  UserPlus,
   Users,
 } from "lucide-react"
 import * as React from "react"
@@ -229,31 +225,36 @@ function Body({ data, source, period }: { data: Analytics | null; source: Source
       </section>
 
       {/* ------------------------------------------------------- KPI ---- */}
-      <section aria-label="Nyckeltal" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Mini icon={Dumbbell} label="PT:er i Hitta PT" value={data ? int(data.kpis.pts.marketplace) : null} sub={data ? `${int(data.kpis.pts.onboarding)} i onboarding` : null} testId="kpi-pts" />
-        <Mini icon={BadgePercent} label="PT-aktivering" value={k ? pctText(k.ptActivation) : null} sub={data ? `${int(data.kpis.pts.activated)} av ${int(data.kpis.pts.total)}` : null} />
+      {/* v84: fyra nyckeltal – resten finns i graferna och tratten. */}
+      <section aria-label="Nyckeltal" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Mini
+          icon={Dumbbell}
+          label="PT:er i Hitta PT"
+          value={data ? int(data.kpis.pts.marketplace) : null}
+          sub={data ? `${data.kpis.pts.selling === undefined ? "" : `${int(data.kpis.pts.selling)} har sålt · `}${int(data.kpis.pts.onboarding)} i onboarding` : null}
+          testId="kpi-pts"
+        />
         <Mini
           icon={Users}
           label="Klienter"
           value={data ? int(data.kpis.clients.total) : null}
-          sub={data ? `${int(data.kpis.clients.paying_pt)} betalande PT · ${int(data.kpis.clients.free)} gratis` : null}
+          sub={data ? `${int(data.kpis.clients.paying_pt)} har köpt PT · ${int(data.kpis.clients.plus)} Coavira+` : null}
           testId="kpi-clients"
         />
-        <Mini icon={Crown} label="Coavira+" value={data ? int(data.plus.active) : null} sub={k ? `konvertering ${pctText(k.plusConversion)}` : null} testId="kpi-plus" />
         <Mini
-          icon={CalendarClock}
-          label="Churn denna månad"
-          value={k ? pctText(k.churn) : null}
-          sub={data && k ? `${int(data.plus.churned_this_month)} avslutade · livslängd ${k.lifetimeMonths === null ? "–" : `${k.lifetimeMonths.toLocaleString("sv-SE")} mån`}` : null}
-          testId="kpi-churn"
+          icon={Crown}
+          label="Coavira+"
+          value={data ? int(data.plus.active) : null}
+          sub={data && k ? `${int(data.plus.new_this_month)} nya · churn ${pctText(k.churn)} denna månad` : null}
+          testId="kpi-plus"
         />
-        <Mini icon={Landmark} label="ARPU (månad)" value={k ? (k.arpu === null ? "–" : sek(k.arpu, 2)) : null} sub="nettointäkt ÷ MAU" />
-        <Mini icon={UserPlus} label="Besök → konto" value={k ? pctText(k.landingToSignup) : null} sub={data ? `${int(data.traffic.funnel.signups)} konton · ${period} d` : null} testId="kpi-conversion" />
-        <Mini icon={Activity} label="DAU" value={data ? int(data.activity.dau) : null} sub="aktiva i dag" />
-        <Mini icon={Activity} label="WAU" value={data ? int(data.activity.wau) : null} sub="senaste 7 dagarna" />
-        <Mini icon={Activity} label="MAU" value={data ? int(data.activity.mau) : null} sub="senaste 30 dagarna" />
-        <Mini icon={UserPlus} label="Klick: Skapa konto" value={data ? int(data.traffic.totals.cta_signup) : null} sub={`${period} dagar`} />
-        <Mini icon={UserPlus} label="Klick: Hitta PT" value={data ? int(data.traffic.totals.cta_find_pt) : null} sub={`${period} dagar`} />
+        <Mini
+          icon={Activity}
+          label="Aktiva användare (30 d)"
+          value={data ? int(data.activity.mau) : null}
+          sub={data ? `${int(data.activity.dau)} i dag · ${int(data.activity.wau)} senaste 7 d` : null}
+          testId="kpi-mau"
+        />
       </section>
 
       {/* ----------------------------------------- graf 2 + tratten ----- */}
@@ -683,31 +684,40 @@ function FunnelCard({ data, period }: { data: Analytics | null; period: number }
         { label: "Coavira+", value: data.traffic.funnel.plus },
       ]
     : null
-  const top = steps ? Math.max(1, steps[0].value) : 1
+  // v84: staplarna skalas mot det största steget, aldrig över 100 % (t.ex. när besöken saknas).
+  const top = steps ? Math.max(1, ...steps.map((s) => s.value)) : 1
+  const noVisits = data !== null && data.traffic.totals.visitors === 0
+  const lastView = data?.traffic.totals.last_view_at
   return (
     <Card title="Tratt" subtitle={`${period} dagar`}>
       <ol className="flex h-64 flex-col justify-between gap-2" data-testid="funnel">
         {(steps ?? Array.from({ length: 4 }, (_, i) => ({ label: ["Besökare", "Skapat konto", "Bokat PT", "Coavira+"][i], value: -1 }))).map((s, i, all) => {
-          const width = s.value < 0 ? 0 : Math.max(3, (s.value / top) * 100)
+          const width = s.value < 0 ? 0 : Math.min(100, Math.max(s.value > 0 ? 3 : 0, (s.value / top) * 100))
           // Bokat PT och Coavira+ är två parallella steg efter kontot – båda räknas mot kontona.
           const prev = i === 0 ? null : all[Math.min(i - 1, 1)].value
-          const conv = prev && prev > 0 && s.value >= 0 ? Math.round((s.value / prev) * 1000) / 10 : null
+          // Fler konton än besök (registrering direkt i appen) ger ingen meningsfull procent.
+          const conv = prev && prev > 0 && s.value >= 0 && s.value <= prev ? Math.round((s.value / prev) * 1000) / 10 : null
           return (
-            <li key={s.label} className="space-y-1">
-              <div className="flex items-baseline justify-between text-xs">
-                <span className="text-[#a3aba6]">{s.label}</span>
-                <span className="tabular-nums">
+            <li key={s.label} className="min-w-0 space-y-1">
+              <div className="flex items-baseline justify-between gap-2 text-xs">
+                <span className="truncate text-[#a3aba6]">{s.label}</span>
+                <span className="shrink-0 tabular-nums">
                   {s.value < 0 ? <Skel className="inline-block h-3 w-10" /> : <span className="font-semibold">{int(s.value)}</span>}
                   {conv !== null && <span className="ml-1.5 text-[#a3aba6]">({conv.toLocaleString("sv-SE")} %)</span>}
                 </span>
               </div>
-              <div className="h-7 rounded-md bg-[#131916]">
+              <div className="h-7 overflow-hidden rounded-md bg-[#131916]">
                 <div className="h-full rounded-md bg-[#84cc16] transition-[width] duration-500" style={{ width: `${width}%`, opacity: 1 - i * 0.18 }} />
               </div>
             </li>
           )
         })}
       </ol>
+      {noVisits && (
+        <p className="mt-3 text-xs text-[#fbbf24]" data-testid="funnel-no-visits">
+          Inga besök registrerade {lastView ? `sedan ${new Date(lastView).toLocaleDateString("sv-SE", { day: "numeric", month: "short" })}` : "än"} – kontrollera spårningen på landningssidan.
+        </p>
+      )}
     </Card>
   )
 }
