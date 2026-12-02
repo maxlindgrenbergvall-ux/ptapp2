@@ -8,6 +8,9 @@
 //     GOOGLE_API_BASE=http://localhost:54391 GOOGLE_CALENDAR_IDS=max@coavira.test \
 //     GOOGLE_SERVICE_ACCOUNT_JSON="$(cat <tjänstkonto.json>)" npx next start
 //   BASE_URL=http://localhost:3000 node e2e/v83-slack.test.mjs
+// Domänomfattande delegering: starta servern dessutom med GOOGLE_DELEGATION=1 och
+// GOOGLE_CALENDAR_IDS=max@coavira.test,nej@coavira.test och kör testet med V83_DELEGATION=1.
+// (nej@coavira.test får "unauthorized_client" av låtsas-Google.)
 import http from "node:http"
 
 const base = process.env.BASE_URL ?? "http://localhost:3000"
@@ -39,7 +42,8 @@ const slackServer = http
 const T0 = Math.floor(Date.now() / 60_000) * 60_000
 const inH = (h) => new Date(T0 + h * 3_600_000).toISOString()
 const CREATED = new Date().toISOString()
-const google = { token: 0, events: 0, auth: [] }
+const DELEGATION = process.env.V83_DELEGATION === "1"
+const google = { token: 0, events: 0, auth: [], calendars: [] }
 const googleServer = http
   .createServer((req, res) => {
     let b = ""
@@ -49,11 +53,17 @@ const googleServer = http
       if (req.url === "/token") {
         google.token++
         const assertion = new URLSearchParams(b).get("assertion") ?? ""
-        google.auth.push(JSON.parse(Buffer.from(assertion.split(".")[1] ?? "", "base64url").toString() || "{}"))
-        return res.end(JSON.stringify({ access_token: "g-token", expires_in: 3600 }))
+        const claims = JSON.parse(Buffer.from(assertion.split(".")[1] ?? "", "base64url").toString() || "{}")
+        google.auth.push(claims)
+        if (claims.sub === "nej@coavira.test") {
+          res.statusCode = 401
+          return res.end(JSON.stringify({ error: "unauthorized_client", error_description: "Client is unauthorized to retrieve access tokens using this method" }))
+        }
+        return res.end(JSON.stringify({ access_token: claims.sub ? `g-token-${claims.sub}` : "g-token", expires_in: 3600 }))
       }
       google.events++
       google.auth.push(req.headers.authorization)
+      google.calendars.push(decodeURIComponent(req.url.split("/calendars/")[1]?.split("/")[0] ?? ""))
       res.end(
         JSON.stringify({
           summary: "Max",
@@ -86,7 +96,11 @@ try {
   // ---------------------------------------------------------- första körningen ---
   const r1 = await tick()
   const j1 = await r1.json()
-  check(r1.status === 200 && j1.ok, "tick svarar ok", j1)
+  if (DELEGATION) {
+    check(r1.status === 200 && !j1.ok && j1.errors.length === 1 && /nej@coavira\.test.*unauthorized.*admin\.google\.com/i.test(j1.errors[0]), "delegering: ej godkänd användare ger tydligt fel", j1.errors)
+    check(google.auth.some((a) => a?.sub === "max@coavira.test") && google.auth.includes("Bearer g-token-max@coavira.test"), "delegering: läser som personen (sub)", google.auth)
+    check(JSON.stringify(google.calendars) === JSON.stringify(["max@coavira.test"]), "delegering: övriga kalendrar läses ändå", google.calendars)
+  } else check(r1.status === 200 && j1.ok, "tick svarar ok", j1)
   check(j1.meetings === 4, "läser CRM-samtal och kalendermöten (inställda räknas inte)", j1.meetings)
   const texts = slack.map((m) => m.text)
   check(texts.some((t) => t.startsWith("🎉 Anna PT från CRM:et")), "PT från CRM:et annonseras", texts)
@@ -96,7 +110,7 @@ try {
   const signup = slack.find((m) => m.text.startsWith("🎉"))
   check(JSON.stringify(signup).includes("/admin/leads?lead=lead-anna"), "knappen öppnar leaden i CRM:et")
   check(slack.every((m) => m.unfurl_links === false && Array.isArray(m.blocks)), "Block Kit utan förhandsvisningar")
-  check(google.token === 1 && google.auth.some((a) => a === "Bearer g-token") && google.auth[0]?.scope?.endsWith("calendar.readonly"), "Google: tjänstkonto med läsbehörighet", google.auth[0])
+  if (!DELEGATION) check(google.token === 1 && google.auth.some((a) => a === "Bearer g-token") && google.auth[0]?.scope?.endsWith("calendar.readonly") && !google.auth[0]?.sub, "Google: tjänstkonto med läsbehörighet", google.auth[0])
   const sthlm = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Stockholm", hour: "2-digit", minute: "2-digit", weekday: "short", hour12: false }).formatToParts(new Date())
   const part = (t) => sthlm.find((p) => p.type === t)?.value
   const mins = Number(part("hour")) * 60 + Number(part("minute"))

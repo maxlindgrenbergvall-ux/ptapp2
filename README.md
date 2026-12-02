@@ -609,7 +609,7 @@ Två Slackbottar till vårt workspace, var sin Slack-app med en inkommande webho
 
 **Hur det fungerar**
 - Databasen lägger händelser i `slack_outbox` med triggrar. `dedupe_key` gör att inget postas två gånger.
-- `GET /api/crm/slack/tick` (Bearer `CRON_SECRET`) körs var 10:e minut av GitHub Actions. Den skickar kön, planerar dagens möten och påminnelser och läser Google Kalender via ett tjänstkonto med enbart läsbehörighet.
+- `GET /api/crm/slack/tick` (Bearer `CRON_SECRET`) körs var 10:e minut av GitHub Actions. Den skickar kön, planerar dagens möten och påminnelser och läser Google Kalender via ett tjänstkonto med enbart läsbehörighet – antingen med domänomfattande delegering (`GOOGLE_DELEGATION=1`, ingen behöver dela något) eller via delning per kalender.
 - Inga AI-anrop och inga betalda tjänster. Inga e-postadresser eller telefonnummer skickas till Slack.
 
 **Migration:** `supabase/migrations/20261206000000_v83_slack_bots.sql`

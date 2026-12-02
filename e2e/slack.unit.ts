@@ -3,7 +3,7 @@
 import { createVerify, generateKeyPairSync } from "node:crypto"
 
 import { safeEqual } from "@/lib/slack/auth"
-import { calendarIds, eventToMeeting, parseServiceAccount, serviceAccountJwt } from "@/lib/slack/google-calendar"
+import { calendarIds, eventToMeeting, parseServiceAccount, serviceAccountJwt, subjectFor } from "@/lib/slack/google-calendar"
 import { esc, renderOutbox, swedishTime, swedishWhen, type Meeting } from "@/lib/slack/messages"
 import { newCalendarMeetings, planMeetingPosts, stockholmParts } from "@/lib/slack/schedule"
 import { webhookUrl } from "@/lib/slack/send"
@@ -107,6 +107,18 @@ const [h, b, s] = jwt.split(".")
 const claims = JSON.parse(Buffer.from(b, "base64url").toString())
 check(claims.iss === "bot@proj.iam.gserviceaccount.com" && claims.scope.endsWith("calendar.readonly") && claims.exp - claims.iat === 3600, "JWT-claims", claims)
 check(createVerify("RSA-SHA256").update(`${h}.${b}`).verify(publicKey, Buffer.from(s, "base64url")), "JWT-signaturen verifieras")
+
+check(!("sub" in claims), "utan delegering: ingen sub")
+const delegated = JSON.parse(Buffer.from(serviceAccountJwt(sa, 1_800_000_000, "max@coavira.fit").split(".")[1], "base64url").toString())
+check(delegated.sub === "max@coavira.fit" && delegated.scope.endsWith("calendar.readonly"), "delegering: sub = personen", delegated)
+
+// --- domänomfattande delegering ---
+const ids = ["max@coavira.fit", "team123@group.calendar.google.com", "simon@coavira.fit"]
+check(subjectFor("max@coavira.fit", ids, {}) === null, "utan GOOGLE_DELEGATION: tjänstkontot läser")
+check(subjectFor("max@coavira.fit", ids, { GOOGLE_DELEGATION: "1" }) === "max@coavira.fit", "delegering: läser som personen")
+check(subjectFor("team123@group.calendar.google.com", ids, { GOOGLE_DELEGATION: "1" }) === "max@coavira.fit", "gemensam kalender: första personen")
+check(subjectFor("team123@group.calendar.google.com", ids, { GOOGLE_DELEGATION: "1", GOOGLE_DELEGATE_USER: "simon@coavira.fit" }) === "simon@coavira.fit", "gemensam kalender: GOOGLE_DELEGATE_USER")
+check(subjectFor("rum@resource.calendar.google.com", ["rum@resource.calendar.google.com"], { GOOGLE_DELEGATION: "1" }) === null, "bara resurser: ingen att läsa som")
 
 // --- webhookar och hemligheter ---
 check(webhookUrl("meetings", { SLACK_MEETINGS_WEBHOOK_URL: "https://hooks.slack.com/services/T1/B2/abc" }) === "https://hooks.slack.com/services/T1/B2/abc", "webhook godtas")

@@ -34,6 +34,7 @@ Supabase (SQL Editor eller `supabase db push`).
 | `SECURITY_REPORT_SECRET` | En annan lång slumpad sträng |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | Tjänstkontots JSON-nyckel (se 5) |
 | `GOOGLE_CALENDAR_IDS` | Kalendrarna, kommaseparerade, t.ex. `max@coavira.fit,simon@coavira.fit` |
+| `GOOGLE_DELEGATION` | `1` med domänomfattande delegering (se 5b) |
 
 Ingen av dem får börja med `NEXT_PUBLIC_`. `SUPABASE_SERVICE_ROLE_KEY` behövs (finns redan).
 
@@ -63,16 +64,43 @@ hänsyn till det (15-minutersfönstret) och samma sak postas aldrig två gånger
 
 ## 5. Google Kalender
 
+**a) Tjänstkontot**
 1. [Google Cloud Console](https://console.cloud.google.com/) → nytt projekt (eller befintligt) →
    aktivera **Google Calendar API**.
 2. **IAM & Admin → Service Accounts → Create**. Ingen roll behövs.
-   **Keys → Add key → JSON**. Hela filens innehåll blir `GOOGLE_SERVICE_ACCOUNT_JSON`.
-3. Varje person: Google Kalender → kalenderns inställningar → **Dela med specifika personer** →
-   tjänstkontots e-post (`…@….iam.gserviceaccount.com`) med **Se alla händelseuppgifter**.
-4. Lägg kalendrarnas id:n (oftast e-postadressen) i `GOOGLE_CALENDAR_IDS`.
+   **Keys → Add key → JSON**. Hela filens innehåll blir `GOOGLE_SERVICE_ACCOUNT_JSON` (Sensitive i Vercel).
+   Radera filen efteråt.
+   - Står det "Service account key creation is disabled": stäng av policyn
+     `iam.managed.disableServiceAccountKeyCreation` (och `iam.disableServiceAccountKeyCreation`) för
+     projektet under **IAM & Admin → Organization Policies → Manage policy → Override parent's policy →
+     Enforcement Off**, skapa nyckeln och sätt sedan tillbaka **Inherit parent's policy**. Rollen
+     *Organization Policy Administrator* på organisationen krävs.
 
-Bara läsbehörighet används. Inställda möten och möten man tackat nej till hoppas över.
-Ett möte som finns i flera kalendrar räknas en gång.
+**b) Läsrätt – domänomfattande delegering (rekommenderas: ingen behöver dela något)**
+1. Kopiera tjänstkontots **Unique ID** (sifferkoden på tjänstkontots sida, samma som `client_id` i JSON-filen).
+2. [admin.google.com](https://admin.google.com) (superadmin) → **Säkerhet → Åtkomst och datakontroll →
+   API-kontroller → Hantera domänomfattande delegering → Lägg till ny**.
+3. **Klient-ID:** sifferkoden. **OAuth-omfång:** `https://www.googleapis.com/auth/calendar.readonly`.
+   **Auktorisera**.
+4. I Vercel: `GOOGLE_DELEGATION=1` och `GOOGLE_CALENDAR_IDS` = personernas e-postadresser,
+   t.ex. `max@coavira.fit,simon@coavira.fit`. Redeploy.
+
+Boten läser då varje persons kalender som den personen, med bara läsrätt, och bara kalendrarna i
+`GOOGLE_CALENDAR_IDS`. En gemensam kalender (`…@group.calendar.google.com`) läses som
+`GOOGLE_DELEGATE_USER` (valfri, annars första personen i listan) – den personen måste ha tillgång till den.
+Ny i teamet: lägg till adressen i `GOOGLE_CALENDAR_IDS` och gör Redeploy.
+
+**b2) Alternativ – delning per person (utan delegering)**
+Varje person: Google Kalender → kalenderns inställningar → **Dela med specifika personer** →
+tjänstkontots e-post (`…@….iam.gserviceaccount.com`) med **Se alla händelseuppgifter**. Går det
+inte att välja måste en admin tillåta extern delning av all information
+(admin.google.com → Appar → Google Workspace → Kalender → Delningsinställningar).
+
+**Kontroll:** kör **Actions → Mötesboten → Run workflow** och läs svaret i loggen. `"errors":[]` =
+alla kalendrar lästes. `unauthorized_client` = delegeringen är inte godkänd (fel klient-id eller
+omfång); `404` = kalendern finns inte eller är inte delad.
+
+Inställda möten och möten man tackat nej till hoppas över. Ett möte som finns i flera kalendrar räknas en gång.
 
 ## Säkerhetskontrollen
 
