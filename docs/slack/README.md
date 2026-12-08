@@ -1,4 +1,4 @@
-# Slackbottarna (v83, v85)
+# Slackbottarna (v83, v85, v86)
 
 Två bottar, var sin Slack-app med en inkommande webhook. Inga bot-tokens, ingen AI
 och inga e-postadresser eller telefonnummer skickas till Slack.
@@ -10,6 +10,21 @@ sammanfattningar (all tid i `Europe/Stockholm`):
 |---|---|---|---|
 | **Coavira Möten** | `#möten` | **Morgonrapport** vardagar 07:00 (dagens möten). **Söndagsrapport** 18:00 (veckan som gått + kommande vecka). **Veckoanalys** fredagar 20:00 (genomförda möten per person + hur leads rört sig i pipelinen). Plus PT:er som skapar konto / blir aktiverade. | `GET /api/crm/slack/tick` var 10:e minut |
 | **Dev Helper** | `#dev` | **Patch Notes** – nya versioner, fixar, ändringar och nattens säkerhetskontroller samlade i *ett* meddelande, fredagar 16:00 eller när någon skriver `/patchnotes`. | Händelserna köas av GitHub Actions; utskicket av tick-rutten eller `/patchnotes` |
+
+**v86: samma möte en gång.** Ett möte som både ligger i Google Kalender och är bokat med
+"Boka samtal" i CRM:et räknas en gång i alla rapporter – som CRM-samtalet (leadens namn,
+den som bokade, uteblev). Kalendern bidrar bara med videolänk, plats och fler ägare. Samma
+möte = kalenderhändelsen börjar inom 15 minuter från CRM-tiden och ligger i samma persons
+kalender som bokade samtalet, eller nämner leadens för- eller efternamn i titeln.
+
+**v86: 📅 notis när ett kundmöte läggs in i kalendern.** Tick-rutten tittar efter händelser
+som lagts in i kalendrarna de senaste 3 timmarna och postar *en* notis per möte i `#möten`:
+titel, tid, vem som bokade, videolänk och knappar till CRM:et/kalendern. Bara kundmöten –
+en gäst utanför de egna kalendrarnas domäner, eller ett möte som hör till en lead i CRM:et.
+Interna möten ger ingen notis. Står mötet redan i CRM:et visas leadens namn ("Registrerat i
+CRM:et ✅"), annars en påminnelse om att trycka **Boka samtal**. Gästernas e-postadresser
+används bara för att avgöra vad som är externt och skickas aldrig till Slack.
+`SLACK_CALENDAR_PINGS=off` stänger av notiserna.
 
 Morgon- och söndagsrapporten har knapparna **Simons möten** och **Max möten**. Ett klick
 visar personens möten (dagens resp. kommande veckans) som ett *ephemeral*-meddelande –
@@ -77,6 +92,7 @@ Valfria (v85):
 | `PATCHNOTES_WEEKDAY` | `5` | Veckodag för Patch Notes (0 = sön … 6 = lör), `off` = bara `/patchnotes` |
 | `PATCHNOTES_HOUR` | `16` | Klockslag för Patch Notes |
 | `SLACK_PATCHNOTES_USERS` | alla | Slack-användar-id:n (`U…`) som får skicka med `/patchnotes` |
+| `SLACK_CALENDAR_PINGS` | på | `off` = ingen notis när ett kundmöte läggs in i kalendern (v86) |
 
 Ingen av dem får börja med `NEXT_PUBLIC_`. `SUPABASE_SERVICE_ROLE_KEY` behövs (finns redan).
 

@@ -585,6 +585,14 @@ Varukorgen och köpdialogen visar *Serviceavgift (5 %)* eller *Serviceavgift (10
 - **Kontroll före inloggning:** appen kontrollerar igen innan webbläsaren öppnas, och visar annars ett vänligt fel med hänvisning till e-post och lösenord.
 - **Ingen uppkoppling:** går inställningarna inte att läsa visas båda knapparna som förut.
 
+## Nytt i v86: samma möte en gång och 📅 notis när ett möte läggs in i kalendern
+
+- **Inga dubbletter i rapporterna:** ett möte som både ligger i Google Kalender och är bokat med *Boka samtal* i CRM:et visas en gång – som CRM-samtalet. CRM:et gäller (leadens namn, vem som bokade, uteblev); kalendern bidrar med videolänk och plats. Matchning: start inom 15 minuter och samma persons kalender eller leadens namn i titeln (`src/lib/slack/merge.ts`).
+- **📅 Möte inlagt i kalendern:** när ett kundmöte läggs in i Google Kalender postar Coavira Möten en notis i `#möten` (en per möte, inom 10 minuter). Bara möten med en extern gäst eller som hör till en lead – interna möten tystas. Notisen säger om mötet redan är registrerat i CRM:et, annars påminner den om *Boka samtal*. Inga e-postadresser skickas. Avstängning: `SLACK_CALENDAR_PINGS=off`.
+- *Boka samtal* i CRM:et skickar fortfarande ingen inbjudan till kunden – bara inbjudan från kalendern går ut.
+
+**Migration:** ingen · **Tester:** `e2e/slack.unit.ts`, `e2e/v85-slack.test.mjs`
+
 ## Nytt i v85: Slackbottarna slutar spamma – schemalagda rapporter och knappar
 
 Inga löpande notiser längre. Båda bottarna skickar sammanfattningar på fasta tider (svensk tid). Inställning: [docs/slack/README.md](docs/slack/README.md).

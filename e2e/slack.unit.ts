@@ -4,6 +4,7 @@ import { createVerify, generateKeyPairSync } from "node:crypto"
 
 import { safeEqual } from "@/lib/slack/auth"
 import { calendarIds, eventToMeeting, parseServiceAccount, serviceAccountJwt, subjectFor } from "@/lib/slack/google-calendar"
+import { bookingMessage, bookingsToAnnounce, mentionsName, mergeMeetings, sameMeeting } from "@/lib/slack/merge"
 import { esc, renderOutbox, swedishTime, swedishWhen, testMessage, type Meeting } from "@/lib/slack/messages"
 import { meetingPeople, ownerNames, possessive } from "@/lib/slack/people"
 import {
@@ -260,6 +261,47 @@ check(verifySlackRequest(hdr(slackSignature(SECRET, String(nowSec - 600), body),
 check(verifySlackRequest(hdr(slackSignature(SECRET, String(nowSec), body)), body, ["meetings"], nowSec, env) === null, "fel app avvisas")
 check(verifySlackRequest(hdr(slackSignature(SECRET, String(nowSec), body)), body, ["dev"], nowSec, { SLACK_DEV_SIGNING_SECRET: "kort" }) === null, "för kort hemlighet = avstängt")
 check(safeEqual("abc", "abc") && !safeEqual("abc", "abd") && !safeEqual("abc", "abcd"), "safeEqual")
+
+
+// --- v86: samma möte en gång (CRM vinner) och notis när ett möte läggs in i kalendern ---
+{
+  const T = "2026-12-10T09:00:00Z"
+  const crm: Meeting = { source: "crm", id: "l1", leadId: "l1", leadName: "Sanna Ström", title: "Samtal: Sanna Ström (SATS, Malmö)", start: T, end: "2026-12-10T09:30:00Z", owners: ["simon@coavira.fit"] }
+  const calSame: Meeting = { source: "gcal", id: "g1", title: "Coavira <> Sanna", start: "2026-12-10T09:05:00Z", owners: ["max@coavira.fit"], meetUrl: "https://meet.google.com/a", htmlUrl: "https://calendar.google.com/e1" }
+  const calOwner: Meeting = { source: "gcal", id: "g2", title: "Demo", start: T, owners: ["simon@coavira.fit"] }
+  const calOther: Meeting = { source: "gcal", id: "g3", title: "Lunch", start: T, owners: ["max@coavira.fit"] }
+  const calLate: Meeting = { source: "gcal", id: "g4", title: "Sanna igen", start: "2026-12-10T10:00:00Z", owners: ["simon@coavira.fit"] }
+  check(mentionsName("Coavira <> Sanna", "Sanna Ström") && mentionsName("Möte med ström", "Sanna Ström") && !mentionsName("Sannolikt", "Sanna Ström") && !mentionsName("Möte", null), "leadens namn i kalendertiteln")
+  check(sameMeeting(crm, calSame) && sameMeeting(crm, calOwner) && !sameMeeting(crm, calOther) && !sameMeeting(crm, calLate), "samma möte: tid ±15 min och ägare eller namn")
+  check(!sameMeeting(crm, { ...calOwner, allDay: true }), "heldagar matchas aldrig")
+  const merged = mergeMeetings([crm], [calSame, calOther, calLate])
+  check(merged.length === 3 && merged[0].title === crm.title && merged[0].meetUrl === "https://meet.google.com/a" && merged[0].owners?.join() === "simon@coavira.fit,max@coavira.fit", "CRM-samtalet står kvar och får videolänk och ägare", merged)
+  check(!merged.some((m) => m.id === "g1") && merged.some((m) => m.id === "g3"), "kalenderdubbletten försvinner, andra möten är kvar")
+  check(mergeMeetings([crm], [calSame, calOwner]).length === 1, "två kalenderhändelser för samma samtal → ett möte")
+  check(crm.owners?.length === 1, "mergeMeetings ändrar inte indata")
+
+  const now = new Date("2026-12-08T10:00:00Z")
+  const H = 3_600_000
+  const ext: Meeting = { source: "gcal", id: "e1", uid: "u1", title: "Intro med Studio Puls", start: T, created: "2026-12-08T09:50:00Z", external: true, owners: ["max@coavira.fit"] }
+  const internal: Meeting = { ...ext, id: "e2", title: "Planering", external: false }
+  const old: Meeting = { ...ext, id: "e3", created: "2026-12-08T05:00:00Z" }
+  const past: Meeting = { ...ext, id: "e4", start: "2026-12-08T09:00:00Z" }
+  const leadOnly: Meeting = { ...calOwner, id: "e5", created: "2026-12-08T09:55:00Z", external: false }
+  const got = bookingsToAnnounce([ext, internal, old, past, leadOnly, { ...ext, id: "e6", created: null }], [crm], now, 3 * H)
+  check(got.map((g) => g.meeting.id).join() === "e1,e5" && got[1].lead?.id === "l1" && got[0].lead === null, "notis: nya, framtida kundmöten (extern gäst eller lead)", got.map((g) => g.meeting.id))
+  const msg = bookingMessage({ meeting: { ...leadOnly, meetUrl: "https://meet.google.com/x", htmlUrl: "https://calendar.google.com/e5" }, lead: crm, who: ["Simon"], crmBase: "https://crm.coavira.fit" })
+  const mj = JSON.stringify(msg)
+  check(msg.text.startsWith("📅 Möte inlagt i kalendern: Samtal: Sanna Ström") && mj.includes("Registrerat i CRM:et") && mj.includes("Bokat av Simon") && mj.includes("Öppna i CRM") && mj.includes("Öppna i kalendern") && mj.includes("Videolänk"), "notisen visar CRM-namnet och länkar", msg)
+  const msg2 = JSON.stringify(bookingMessage({ meeting: ext, lead: null, who: [], crmBase: null }))
+  check(msg2.includes("Intro med Studio Puls") && msg2.includes("Inte registrerat i CRM:et än") && !msg2.includes("Öppna i CRM"), "utan lead: påminnelse om Boka samtal", msg2)
+  check(!mj.includes("@coavira.fit"), "notisen har inga e-postadresser")
+  const rendered = renderOutbox("calendar_booked", msg, null)
+  check(rendered?.text === msg.text && rendered.blocks.length === msg.blocks.length, "calendar_booked postas som den är")
+  const ev = (attendees: { email?: string; self?: boolean; resource?: boolean }[]) => eventToMeeting({ id: "x", iCalUID: "uid-x", summary: "M", start: { dateTime: T }, attendees }, "max", "max@coavira.fit", ["coavira.fit"])
+  check(ev([{ email: "max@coavira.fit", self: true }, { email: "kund@gym.se" }])?.external === true, "extern gäst → externt möte")
+  check(ev([{ email: "max@coavira.fit", self: true }, { email: "simon@coavira.fit" }, { email: "rum@resource.calendar.google.com", resource: true }])?.external === false, "bara vi själva → internt")
+  check(ev([])?.uid === "uid-x", "iCalUID följer med")
+}
 
 console.log(failed ? `\n${failed} fel` : "\nAlla Slack-tester ok")
 process.exit(failed ? 1 : 0)

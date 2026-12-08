@@ -89,6 +89,7 @@ export function subjectFor(id: string, ids: string[], env: Record<string, string
 
 type GEvent = {
   id: string
+  iCalUID?: string
   status?: string
   summary?: string
   created?: string
@@ -97,14 +98,19 @@ type GEvent = {
   location?: string
   start?: { dateTime?: string; date?: string }
   end?: { dateTime?: string; date?: string }
-  attendees?: { self?: boolean; resource?: boolean; responseStatus?: string }[]
+  attendees?: { email?: string; self?: boolean; resource?: boolean; responseStatus?: string }[]
   organizer?: { displayName?: string; email?: string }
   creator?: { displayName?: string; email?: string }
   conferenceData?: { entryPoints?: { entryPointType?: string; uri?: string }[] }
 }
 
-/** Google-händelse → möte. Inställda och sådana man tackat nej till hoppas över. */
-export function eventToMeeting(e: GEvent, calendar: string | null, calendarOwner: string | null = null): (Meeting & { created?: string | null }) | null {
+const domainOf = (email: string) => email.split("@")[1]?.toLowerCase() ?? ""
+
+/**
+ * Google-händelse → möte. Inställda och sådana man tackat nej till hoppas över.
+ * `internalDomains`: de egna kalendrarnas domäner – en gäst utanför dem gör mötet externt.
+ */
+export function eventToMeeting(e: GEvent, calendar: string | null, calendarOwner: string | null = null, internalDomains: string[] = []): Meeting | null {
   if (e.status === "cancelled") return null
   if (e.attendees?.some((a) => a.self && a.responseStatus === "declined")) return null
   const allDay = Boolean(e.start?.date && !e.start?.dateTime)
@@ -126,6 +132,9 @@ export function eventToMeeting(e: GEvent, calendar: string | null, calendarOwner
     organizer: who,
     created: e.created ?? null,
     owners: calendarOwner ? [calendarOwner.toLowerCase()] : [],
+    uid: e.iCalUID ?? null,
+    // E-postadresserna används bara här och följer aldrig med till Slack.
+    external: (e.attendees ?? []).some((a) => !a.self && !a.resource && a.email && !a.email.endsWith(".calendar.google.com") && !internalDomains.includes(domainOf(a.email))),
   }
 }
 
@@ -133,12 +142,13 @@ export function eventToMeeting(e: GEvent, calendar: string | null, calendarOwner
  * Möten i alla delade kalendrar mellan from och to. Samma möte i flera
  * kalendrar (t.ex. båda grundarna bjudna) räknas en gång, med båda som ägare.
  */
-export async function fetchCalendarMeetings(from: Date, to: Date): Promise<{ meetings: (Meeting & { created?: string | null })[]; errors: string[] }> {
+export async function fetchCalendarMeetings(from: Date, to: Date, opts: { updatedMin?: Date } = {}): Promise<{ meetings: Meeting[]; errors: string[] }> {
   const sa = parseServiceAccount(process.env.GOOGLE_SERVICE_ACCOUNT_JSON)
   const ids = calendarIds()
   if (!sa || !ids.length) return { meetings: [], errors: [] }
   const errors: string[] = []
-  const seen = new Map<string, Meeting & { created?: string | null }>()
+  const seen = new Map<string, Meeting>()
+  const internal = [...new Set(ids.filter((id) => !isSharedCalendar(id)).map(domainOf))]
   const tokens = new Map<string, Promise<string>>()
   for (const id of ids) {
     const subject = subjectFor(id, ids)
@@ -162,6 +172,7 @@ export async function fetchCalendarMeetings(from: Date, to: Date): Promise<{ mee
         timeMin: from.toISOString(),
         timeMax: to.toISOString(),
         maxResults: "250",
+        ...(opts.updatedMin ? { updatedMin: opts.updatedMin.toISOString() } : {}),
         ...(pageToken ? { pageToken } : {}),
       }).toString()
       const res = await fetch(url, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000) })
@@ -171,13 +182,16 @@ export async function fetchCalendarMeetings(from: Date, to: Date): Promise<{ mee
       }
       const j = (await res.json()) as { items?: GEvent[]; summary?: string; nextPageToken?: string }
       for (const e of j.items ?? []) {
-        const m = eventToMeeting(e, j.summary ?? id.split("@")[0], owner)
+        const m = eventToMeeting(e, j.summary ?? id.split("@")[0], owner, internal)
         if (!m) continue
         // iCalUID är samma i alla kalendrar; id kan skilja sig. Nyckel: titel + start.
         const key = `${m.title}|${m.start}`
         const prev = seen.get(key)
         if (!prev) seen.set(key, m)
-        else for (const o of m.owners ?? []) if (!prev.owners?.includes(o)) prev.owners = [...(prev.owners ?? []), o]
+        else {
+          for (const o of m.owners ?? []) if (!prev.owners?.includes(o)) prev.owners = [...(prev.owners ?? []), o]
+          prev.external ||= m.external
+        }
       }
       pageToken = j.nextPageToken
       if (!pageToken) break

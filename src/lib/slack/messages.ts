@@ -3,7 +3,8 @@
  *
  * Två bottar, var sin Slack-app med en inkommande webhook:
  *   "Coavira Möten" (SLACK_MEETINGS_WEBHOOK_URL): schemalagda rapporter (v85,
- *     se reports.ts) och PT:er som skapar konto eller blir aktiverade.
+ *     se reports.ts), PT:er som skapar konto eller blir aktiverade och (v86)
+ *     en notis när ett kundmöte läggs in i Google Kalender (se merge.ts).
  *   "Dev Helper" (SLACK_DEV_WEBHOOK_URL): samlade "Patch Notes" (v85).
  *
  * Inga e-postadresser eller telefonnummer skickas till Slack.
@@ -60,6 +61,14 @@ export type Meeting = {
   owners?: string[]
   /** v85: CRM-samtalet loggades som uteblivet. */
   noShow?: boolean
+  /** v86: leadens namn (CRM) – för att känna igen samma möte i kalendern. */
+  leadName?: string | null
+  /** v86: kalenderhändelsens iCalUID (samma i alla kalendrar). */
+  uid?: string | null
+  /** v86: när händelsen lades in i kalendern. */
+  created?: string | null
+  /** v86: minst en gäst utanför de egna kalendrarnas domäner (t.ex. en kund). */
+  external?: boolean
 }
 
 export const meetingLine = (m: Meeting, crmBase: string | null, who: string[] = []) => {
@@ -70,12 +79,15 @@ export const meetingLine = (m: Meeting, crmBase: string | null, who: string[] = 
   return `• *${time}*  ${title}${extra.length ? `  _(${extra.join(" · ")})_` : ""}`
 }
 
+/** Färdigbyggda meddelanden i kön: rapporter (v85) och "möte inlagt i kalendern" (v86). */
+const PREBUILT = new Set(["rendered", "calendar_booked"])
+
 /** Händelser från slack_outbox → meddelande. Okänd typ → null (markeras som skickad utan att postas). */
 export function renderOutbox(kind: string, p: Record<string, unknown>, crmBase: string | null): SlackMessage | null {
   const m = render(kind, p, crmBase)
   // Notistexten tolkas också av Slack – escapa den (den innehåller ingen formatering).
   // Färdiga rapporter är redan escapade.
-  return m && (kind === "rendered" ? m : { ...m, text: esc(m.text) })
+  return m && (PREBUILT.has(kind) ? m : { ...m, text: esc(m.text) })
 }
 
 function render(kind: string, p: Record<string, unknown>, crmBase: string | null): SlackMessage | null {
@@ -129,6 +141,8 @@ function render(kind: string, p: Record<string, unknown>, crmBase: string | null
     case "meetings_digest":
       return null
     // v85: färdigbyggda rapporter (src/lib/slack/reports.ts).
+    // v86: "📅 Möte inlagt i kalendern" (src/lib/slack/merge.ts).
+    case "calendar_booked":
     case "rendered": {
       if (typeof p.text !== "string" || !Array.isArray(p.blocks)) return null
       return { text: p.text, blocks: p.blocks as SlackBlock[] }

@@ -3,13 +3,15 @@ import "server-only"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
 import { fetchCalendarMeetings } from "@/lib/slack/google-calendar"
+import { mergeMeetings } from "@/lib/slack/merge"
 import type { Meeting } from "@/lib/slack/messages"
 import { patchNotes, type DevlogEvent, type PipelineSummary } from "@/lib/slack/reports"
 import type { SlackMessage } from "@/lib/slack/messages"
 
 /**
  * Slackbottarnas data (v85), läses med service role:
- *   loadMeetings    – CRM-samtal (slack_crm_meetings) + Google Kalender
+ *   loadMeetings    – CRM-samtal (slack_crm_meetings) + Google Kalender, samma möte en gång (v86)
+ *   loadCrmMeetings – bara CRM-samtalen
  *   loadPipeline    – slack_pipeline_summary
  *   claimDevlog     – tar Dev Helpers oskickade händelser ur kön (markerar dem skickade)
  *   releaseDevlog   – lägger tillbaka dem om utskicket misslyckades
@@ -25,17 +27,16 @@ type CrmMeetingRow = {
   no_show: boolean
 }
 
-export async function loadMeetings(db: SupabaseClient, from: Date, to: Date): Promise<{ meetings: Meeting[]; errors: string[] }> {
-  const errors: string[] = []
-  const meetings: Meeting[] = []
+export async function loadCrmMeetings(db: SupabaseClient, from: Date, to: Date): Promise<{ meetings: Meeting[]; error: string | null }> {
   const { data, error } = await db.rpc("slack_crm_meetings", { p_from: from.toISOString(), p_to: to.toISOString() })
-  if (error) errors.push(`crm: ${error.message}`)
+  const meetings: Meeting[] = []
   for (const l of (Array.isArray(data) ? data : []) as CrmMeetingRow[]) {
     const where = [l.gym, l.city].filter(Boolean).join(", ")
     meetings.push({
       source: "crm",
       id: l.id,
       leadId: l.id,
+      leadName: l.name,
       title: `Samtal: ${l.name}${where ? ` (${where})` : ""}`,
       start: l.meeting_at,
       end: new Date(Date.parse(l.meeting_at) + 30 * 60_000).toISOString(),
@@ -43,14 +44,23 @@ export async function loadMeetings(db: SupabaseClient, from: Date, to: Date): Pr
       noShow: Boolean(l.no_show),
     })
   }
+  return { meetings, error: error ? `crm: ${error.message}` : null }
+}
+
+export async function loadMeetings(db: SupabaseClient, from: Date, to: Date): Promise<{ meetings: Meeting[]; errors: string[] }> {
+  const errors: string[] = []
+  const crm = await loadCrmMeetings(db, from, to)
+  if (crm.error) errors.push(crm.error)
+  let cal: Meeting[] = []
   try {
-    const cal = await fetchCalendarMeetings(from, to)
-    errors.push(...cal.errors.map((e) => `kalender ${e}`))
-    meetings.push(...cal.meetings)
+    const r = await fetchCalendarMeetings(from, to)
+    errors.push(...r.errors.map((e) => `kalender ${e}`))
+    cal = r.meetings
   } catch (e) {
     errors.push(`kalender: ${e instanceof Error ? e.message : String(e)}`)
   }
-  return { meetings, errors }
+  // v86: ett möte som finns både i CRM:et och i kalendern visas en gång – som CRM-samtalet.
+  return { meetings: mergeMeetings(crm.meetings, cal), errors }
 }
 
 export async function loadPipeline(db: SupabaseClient, from: Date, to: Date): Promise<{ pipeline: PipelineSummary | null; error: string | null }> {

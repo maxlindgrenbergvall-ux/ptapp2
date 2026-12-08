@@ -2,9 +2,11 @@ import { connection, NextResponse, type NextRequest } from "next/server"
 
 import { crmUrl, isCrmDeployment } from "@/lib/deployment"
 import { safeEqual } from "@/lib/slack/auth"
-import { loadMeetings, releaseDevlog } from "@/lib/slack/data"
-import { calendarIds } from "@/lib/slack/google-calendar"
+import { loadCrmMeetings, loadMeetings, releaseDevlog } from "@/lib/slack/data"
+import { calendarIds, fetchCalendarMeetings } from "@/lib/slack/google-calendar"
+import { bookingMessage, bookingsToAnnounce } from "@/lib/slack/merge"
 import { renderOutbox, testMessage } from "@/lib/slack/messages"
+import { meetingPeople, ownerNames } from "@/lib/slack/people"
 import { buildReport } from "@/lib/slack/run-report"
 import { dueReports, REPORT_KINDS, REPORT_WINDOW_HOURS, reportConfig, stockholmParts, type ReportKind } from "@/lib/slack/schedule"
 import { signingProblem } from "@/lib/slack/verify"
@@ -21,7 +23,10 @@ import { APP_URL } from "@/lib/site"
  *   1. kollar om en rapport ska ut (svensk tid, se schedule.ts): morgonrapport,
  *      söndagsrapport, veckoanalys (Coavira Möten) eller Patch Notes (Dev Helper).
  *      Rapporten byggs bara om den inte redan finns i slack_outbox för dagen.
- *   2. skickar det som väntar i kön (rapporter, nya/aktiverade PT:er).
+ *   2. v86: ger en notis ("📅 Möte inlagt i kalendern") för kundmöten som lagts in
+ *      i Google Kalender sedan förra körningen (externa gäster eller en lead i
+ *      CRM:et). Varje händelse annonseras en gång. SLACK_CALENDAR_PINGS=off stänger av.
+ *   3. skickar det som väntar i kön (rapporter, nya/aktiverade PT:er, notiserna).
  *      Dev Helpers händelser (kind = 'devlog') ligger kvar tills Patch Notes.
  * ?report=morning|sunday|friday|patchnotes skickar en rapport direkt (test).
  * ?test=1 skickar ett testmeddelande till mötes-kanalen.
@@ -32,7 +37,11 @@ export const maxDuration = 60
 const MAX_ATTEMPTS = 5
 
 /** Poster som inte längre är aktuella skickas inte (t.ex. när en bot slås på i efterhand). */
-const STALE_MS: Record<string, number> = { rendered: REPORT_WINDOW_HOURS * 3_600_000 }
+const STALE_MS: Record<string, number> = { rendered: REPORT_WINDOW_HOURS * 3_600_000, calendar_booked: REPORT_WINDOW_HOURS * 3_600_000 }
+/** v86: händelser som lagts in i kalendern så här långt bakåt ger en notis (täcker missade körningar). */
+const BOOKING_LOOKBACK_MS = 3 * 3_600_000
+/** …och som börjar inom så här lång tid. */
+const BOOKING_AHEAD_MS = 180 * 86_400_000
 const DEFAULT_STALE_MS = 3 * 86_400_000
 
 type Row = { id: string; bot: Bot; kind: string; payload: Record<string, unknown>; attempts: number; created_at: string }
@@ -100,7 +109,34 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // 2. Skicka det som väntar – bara till bottar som är inställda (övriga väntar).
+  // 2. v86: notis när ett kundmöte läggs in i kalendern.
+  /** Kundmöten som nyligen lagts in i kalendern (var och en postas bara en gång). */
+  let bookings = 0
+  if ((bots as readonly Bot[]).includes("meetings") && calendarIds().length && process.env.SLACK_CALENDAR_PINGS?.trim().toLowerCase() !== "off") {
+    const until = new Date(now.getTime() + BOOKING_AHEAD_MS)
+    const since = new Date(now.getTime() - BOOKING_LOOKBACK_MS)
+    try {
+      const cal = await fetchCalendarMeetings(now, until, { updatedMin: since })
+      errors.push(...cal.errors.map((e) => `kalender ${e}`))
+      // CRM:et läses bara när något nytt har lagts in i kalendern.
+      const fresh = cal.meetings.some((m) => !m.allDay && m.created && Date.parse(m.created) >= since.getTime() && Date.parse(m.start) > now.getTime())
+      if (fresh) {
+        const crm = await loadCrmMeetings(db, new Date(now.getTime() - 86_400_000), until)
+        if (crm.error) errors.push(crm.error)
+        const people = meetingPeople()
+        for (const { meeting, lead } of bookingsToAnnounce(cal.meetings, crm.meetings, now, BOOKING_LOOKBACK_MS)) {
+          const message = bookingMessage({ meeting, lead, who: ownerNames(meeting.owners, people), crmBase })
+          const { error } = await db.rpc("slack_enqueue", { p_bot: "meetings", p_kind: "calendar_booked", p_key: `gcal_booked:${meeting.uid ?? meeting.id}`, p_payload: message })
+          if (error) errors.push(`kö: ${error.message}`)
+          else bookings++
+        }
+      }
+    } catch (e) {
+      errors.push(`kalender: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+
+  // 3. Skicka det som väntar – bara till bottar som är inställda (övriga väntar).
   const { count: waiting } = await db
     .from("slack_outbox")
     .select("id", { count: "exact", head: true })
@@ -170,6 +206,7 @@ export async function GET(request: NextRequest) {
     webhooks,
     signing,
     reports,
+    bookings,
     sent,
     skipped,
     waiting: waiting ?? 0,

@@ -1,6 +1,8 @@
-// E2E för Slackbottarna (v83, v85) mot låtsas-Supabase, en låtsas-Slack och ett
+// E2E för Slackbottarna (v83, v85, v86) mot låtsas-Supabase, en låtsas-Slack och ett
 // låtsas-Google (inga riktiga anrop): schemalagda rapporter, knapparna
 // "Simons möten"/"Max möten" (ephemeral), Dev Helpers kö och /patchnotes.
+// v86: samma möte i CRM:et och kalendern visas en gång, och nya kundmöten i
+// kalendern ger en notis ("📅 Möte inlagt i kalendern").
 //   node e2e/mock-supabase.mjs &
 //   Supabase-bygge (NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321 …), startat med:
 //     SUPABASE_SERVICE_ROLE_KEY=service-test CRON_SECRET=tick-secret-1234567890 \
@@ -69,14 +71,24 @@ const at = (h, m = 0, days = 0) => {
 
 // --------------------------------------------------------- låtsas-Google ---
 const google = { token: 0, auth: [], calendars: [] }
+const NEW = new Date(Date.now() - 5 * 60_000).toISOString()
 const EVENTS = {
   "max@coavira.test": [
     { id: "g-demo-max", summary: "Demo med Gymkedjan", start: { dateTime: at(10) }, end: { dateTime: at(10, 30) }, hangoutLink: "https://meet.google.com/abc-defg-hij" },
     { id: "g-max", summary: "Max ensam", start: { dateTime: at(14) }, end: { dateTime: at(15) } },
     { id: "g-cancel", status: "cancelled", summary: "Inställt", start: { dateTime: at(12) } },
     { id: "g-next", summary: "Nästa vecka", start: { dateTime: at(9, 0, 8) } },
+    // v86: nyss inlagda möten – en kund (extern gäst), ett internt och ett som hör till leaden Leo.
+    { id: "g-new-ext", iCalUID: "uid-ext@google.com", summary: "Intro med Studio Puls", created: NEW, start: { dateTime: at(13, 0, 2) }, end: { dateTime: at(13, 30, 2) }, htmlLink: "https://calendar.google.com/event?eid=ext", attendees: [{ email: "max@coavira.test", self: true }, { email: "kund@studiopuls.test" }] },
+    { id: "g-new-int", iCalUID: "uid-int@google.com", summary: "Planering", created: NEW, start: { dateTime: at(15, 0, 2) }, attendees: [{ email: "max@coavira.test", self: true }, { email: "simon@coavira.test" }] },
+    { id: "g-leo", iCalUID: "uid-leo@google.com", summary: "Möte med Leo", created: NEW, start: { dateTime: at(9, 0, 1) }, end: { dateTime: at(9, 30, 1) }, hangoutLink: "https://meet.google.com/leo-leo-leo" },
   ],
-  "simon@coavira.test": [{ id: "g-demo-simon", summary: "Demo med Gymkedjan", start: { dateTime: at(10) }, end: { dateTime: at(10, 30) } }],
+  "simon@coavira.test": [
+    { id: "g-demo-simon", summary: "Demo med Gymkedjan", start: { dateTime: at(10) }, end: { dateTime: at(10, 30) } },
+    // v86: samma samtal som CRM:ets "Sanna Samtal" kl. 11 – ska bara synas en gång.
+    { id: "g-sanna", summary: "Coavira x Sanna", start: { dateTime: at(11) }, end: { dateTime: at(11, 30) }, hangoutLink: "https://meet.google.com/san-na-san" },
+    { id: "g-new-int-s", iCalUID: "uid-int@google.com", summary: "Planering", created: NEW, start: { dateTime: at(15, 0, 2) }, attendees: [{ email: "simon@coavira.test", self: true }, { email: "max@coavira.test" }] },
+  ],
 }
 const googleServer = http
   .createServer((req, res) => {
@@ -153,9 +165,19 @@ try {
   await svc("rpc/slack_enqueue", { p_bot: "meetings", p_kind: "pt_signup", p_key: "pt_signup:u1", p_payload: { name: "Anna PT", city: "Malmö", from_crm: true, lead_id: "lead-anna" } })
   await svc("rpc/slack_enqueue", { p_bot: "meetings", p_kind: "meeting_booked", p_key: "crm:old", p_payload: { source: "crm", name: "Gammal bokning", start: at(13) } })
   const j1 = await (await tick()).json()
-  check(j1.ok && Array.isArray(j1.reports), "tick svarar ok", j1)
+  // v86: kalendern läses varje körning – i delegeringsläget syns den ej godkända kalendern som ett fel.
+  check((j1.ok || (DELEGATION && j1.errors.every((e) => e.includes("nej@coavira.test")))) && Array.isArray(j1.reports), "tick svarar ok", j1)
   check(posted("/hook").some((m) => m.text.startsWith("🎉 Anna PT")), "nya PT:er annonseras fortfarande")
   check(!slack.some((m) => /Gammal bokning|Nytt samtal|Nytt möte|⏰/.test(JSON.stringify(m))), "enskilda möten postas inte (v85)", slack.map((m) => m.text))
+  // v86: notis när ett kundmöte läggs in i kalendern.
+  const pings = posted("/hook").filter((m) => m.text.startsWith("📅 Möte inlagt i kalendern"))
+  const pj = JSON.stringify(pings)
+  check(j1.bookings === 2 && pings.length === 2, "v86: två nya kundmöten i kalendern ger var sin notis", { bookings: j1.bookings, texts: pings.map((m) => m.text) })
+  check(pj.includes("Intro med Studio Puls") && pj.includes("Inte registrerat i CRM:et än") && pj.includes("Öppna i kalendern"), "v86: kundmöte utan lead – påminnelse om Boka samtal", pj)
+  check(pj.includes("Samtal: Leo Imorgon (Lund)") && pj.includes("Registrerat i CRM:et") && pj.includes("Bokat av Max") && pj.includes("leo-leo-leo") && !pj.includes("Möte med Leo"), "v86: möte som hör till en lead visas med CRM:ets namn", pj)
+  check(!pj.includes("Planering"), "v86: interna möten ger ingen notis")
+  check(!JSON.stringify(slack).includes("studiopuls.test") && !JSON.stringify(slack).includes("@coavira.test"), "v86: inga e-postadresser i notiserna")
+  check(google.calendars.length > 0, "v86: kalendern lästes")
   check((await state()).outbox.find((r) => r.dedupe_key === "crm:old").sent_at !== null, "gamla mötesposter markeras som skickade")
   const before = slack.length
   await tick()
@@ -174,6 +196,7 @@ try {
   check(JSON.stringify(buttonsOf(morning).map((b) => [b.text.text, b.action_id])) === JSON.stringify([["Simons möten", "meetings_person:simon"], ["Max möten", "meetings_person:max"]]), "knapparna Simons möten / Max möten", buttonsOf(morning))
   check(!mj.includes("@coavira.test"), "inga e-postadresser i Slack")
   check(mj.includes("Demo med Gymkedjan") && mj.split("Demo med Gymkedjan").length === 2, "samma möte i två kalendrar visas en gång")
+  check(mj.split("Sanna").length === 2 && mj.includes("Samtal: Sanna Samtal") && !mj.includes("Coavira x Sanna") && mj.includes("san-na-san"), "v86: samtalet i CRM:et och kalendern visas en gång – som CRM-samtalet, med kalenderns videolänk", mj)
 
   // ------------------------------------------------------------ knapparna ---
   const [simonBtn, maxBtn] = buttonsOf(morning)
