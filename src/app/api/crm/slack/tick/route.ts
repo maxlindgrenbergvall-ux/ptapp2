@@ -4,7 +4,7 @@ import { crmUrl, isCrmDeployment } from "@/lib/deployment"
 import { safeEqual } from "@/lib/slack/auth"
 import { loadCrmMeetings, loadMeetings, releaseDevlog } from "@/lib/slack/data"
 import { calendarIds, fetchCalendarMeetings } from "@/lib/slack/google-calendar"
-import { bookingMessage, bookingsToAnnounce } from "@/lib/slack/merge"
+import { bookingDiagnosis, bookingMessage, bookingsToAnnounce } from "@/lib/slack/merge"
 import { renderOutbox, testMessage } from "@/lib/slack/messages"
 import { meetingPeople, ownerNames } from "@/lib/slack/people"
 import { buildReport } from "@/lib/slack/run-report"
@@ -30,6 +30,8 @@ import { APP_URL } from "@/lib/site"
  *      Dev Helpers händelser (kind = 'devlog') ligger kvar tills Patch Notes.
  * ?report=morning|sunday|friday|patchnotes skickar en rapport direkt (test).
  * ?test=1 skickar ett testmeddelande till mötes-kanalen.
+ * ?booking=latest (v86) skickar notisen för det senast inlagda kundmötet (de senaste
+ *   14 dagarna) som ett testutskick, och svarar med en diagnos utan namn.
  * Utan CRON_SECRET är rutten avstängd (404).
  */
 export const maxDuration = 60
@@ -42,6 +44,8 @@ const STALE_MS: Record<string, number> = { rendered: REPORT_WINDOW_HOURS * 3_600
 const BOOKING_LOOKBACK_MS = 3 * 3_600_000
 /** …och som börjar inom så här lång tid. */
 const BOOKING_AHEAD_MS = 180 * 86_400_000
+/** ?booking=latest letar så här långt bakåt. */
+const BOOKING_TEST_LOOKBACK_MS = 14 * 86_400_000
 const DEFAULT_STALE_MS = 3 * 86_400_000
 
 type Row = { id: string; bot: Bot; kind: string; payload: Record<string, unknown>; attempts: number; created_at: string }
@@ -136,6 +140,33 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  // ?booking=latest (Run workflow → "Testa kalendernotisen"): senaste kundmötet, direkt.
+  let bookingTest: { result: "sent" | "none" | "no_webhook" | "no_calendar" | "failed"; diagnosis?: ReturnType<typeof bookingDiagnosis> } | undefined
+  if (request.nextUrl.searchParams.get("booking") === "latest") {
+    const url = webhookUrl("meetings")
+    if (!url) bookingTest = { result: "no_webhook" }
+    else if (!calendarIds().length) bookingTest = { result: "no_calendar" }
+    else {
+      try {
+        const until = new Date(now.getTime() + BOOKING_AHEAD_MS)
+        const cal = await fetchCalendarMeetings(now, until, { updatedMin: new Date(now.getTime() - BOOKING_TEST_LOOKBACK_MS) })
+        errors.push(...cal.errors.map((e) => `kalender ${e}`))
+        const crm = await loadCrmMeetings(db, new Date(now.getTime() - 86_400_000), until)
+        if (crm.error) errors.push(crm.error)
+        const diagnosis = bookingDiagnosis(cal.meetings, crm.meetings, now, BOOKING_TEST_LOOKBACK_MS)
+        const latest = bookingsToAnnounce(cal.meetings, crm.meetings, now, BOOKING_TEST_LOOKBACK_MS).sort((a, b) => Date.parse(b.meeting.created ?? "") - Date.parse(a.meeting.created ?? ""))[0]
+        if (!latest) bookingTest = { result: "none", diagnosis }
+        else {
+          await postToSlack(url, bookingMessage({ meeting: latest.meeting, lead: latest.lead, who: ownerNames(latest.meeting.owners, meetingPeople()), crmBase, test: true }))
+          bookingTest = { result: "sent", diagnosis }
+        }
+      } catch (e) {
+        bookingTest = { result: "failed" }
+        errors.push(e instanceof Error ? e.message : String(e))
+      }
+    }
+  }
+
   // 3. Skicka det som väntar – bara till bottar som är inställda (övriga väntar).
   const { count: waiting } = await db
     .from("slack_outbox")
@@ -213,5 +244,6 @@ export async function GET(request: NextRequest) {
     errors,
     ...(forced ? { report: forcedResult } : {}),
     ...(test ? { test, meetings } : {}),
+    ...(bookingTest ? { booking: bookingTest } : {}),
   })
 }

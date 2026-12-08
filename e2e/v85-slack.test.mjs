@@ -178,6 +178,10 @@ try {
   check(!pj.includes("Planering"), "v86: interna möten ger ingen notis")
   check(!JSON.stringify(slack).includes("studiopuls.test") && !JSON.stringify(slack).includes("@coavira.test"), "v86: inga e-postadresser i notiserna")
   check(google.calendars.length > 0, "v86: kalendern lästes")
+  const jb = await (await tick("?booking=latest")).json()
+  const testPing = posted("/hook").at(-1)
+  check(jb.booking?.result === "sent" && testPing.text.startsWith("📅 Möte inlagt i kalendern") && JSON.stringify(testPing).includes("🧪 Testutskick"), "v86: ?booking=latest skickar ett testutskick", jb)
+  check(jb.booking.diagnosis?.recent >= 3 && jb.booking.diagnosis.external === 1 && jb.booking.diagnosis.crm === 1 && !JSON.stringify(jb).includes("Leo") && !JSON.stringify(jb).includes("Studio"), "v86: diagnosen har antal men inga namn", jb.booking)
   check((await state()).outbox.find((r) => r.dedupe_key === "crm:old").sent_at !== null, "gamla mötesposter markeras som skickade")
   const before = slack.length
   await tick()

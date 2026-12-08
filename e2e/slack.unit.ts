@@ -4,7 +4,7 @@ import { createVerify, generateKeyPairSync } from "node:crypto"
 
 import { safeEqual } from "@/lib/slack/auth"
 import { calendarIds, eventToMeeting, parseServiceAccount, serviceAccountJwt, subjectFor } from "@/lib/slack/google-calendar"
-import { bookingMessage, bookingsToAnnounce, mentionsName, mergeMeetings, sameMeeting } from "@/lib/slack/merge"
+import { bookingDiagnosis, bookingMessage, bookingsToAnnounce, mentionsName, mergeMeetings, sameMeeting } from "@/lib/slack/merge"
 import { esc, renderOutbox, swedishTime, swedishWhen, testMessage, type Meeting } from "@/lib/slack/messages"
 import { meetingPeople, ownerNames, possessive } from "@/lib/slack/people"
 import {
@@ -301,6 +301,9 @@ check(safeEqual("abc", "abc") && !safeEqual("abc", "abd") && !safeEqual("abc", "
   check(ev([{ email: "max@coavira.fit", self: true }, { email: "kund@gym.se" }])?.external === true, "extern gäst → externt möte")
   check(ev([{ email: "max@coavira.fit", self: true }, { email: "simon@coavira.fit" }, { email: "rum@resource.calendar.google.com", resource: true }])?.external === false, "bara vi själva → internt")
   check(ev([])?.uid === "uid-x", "iCalUID följer med")
+  const d = bookingDiagnosis([ext, internal, old, past, leadOnly], [crm], now, 3 * H)
+  check(d.upcoming === 4 && d.recent === 3 && d.external === 1 && d.crm === 1, "diagnos: kommande, nyligen inlagda, externa, i CRM:et", d)
+  check(JSON.stringify(bookingMessage({ meeting: ext, lead: null, who: [], crmBase: null, test: true })).includes("🧪 Testutskick"), "testutskicket är märkt")
 }
 
 console.log(failed ? `\n${failed} fel` : "\nAlla Slack-tester ok")

@@ -82,7 +82,7 @@ export function bookingsToAnnounce(cal: Meeting[], crm: Meeting[], now: Date, si
 }
 
 /** Notisen i Slack: "📅 Möte inlagt i kalendern". Inga e-postadresser. */
-export function bookingMessage(o: { meeting: Meeting; lead: Meeting | null; who: string[]; crmBase: string | null }): SlackMessage {
+export function bookingMessage(o: { meeting: Meeting; lead: Meeting | null; who: string[]; crmBase: string | null; test?: boolean }): SlackMessage {
   const m = o.meeting
   const title = o.lead ? o.lead.title : m.title
   const when = `${swedishWhen(m.start)}${m.end ? `–${swedishTime(m.end)}` : ""}`
@@ -98,6 +98,7 @@ export function bookingMessage(o: { meeting: Meeting; lead: Meeting | null; who:
       context(
         [
           o.who.length ? `Bokat av ${esc(o.who.join(" och "))}` : "",
+          o.test ? "🧪 Testutskick" : "",
           o.lead ? "Registrerat i CRM:et ✅" : "Inte registrerat i CRM:et än – tryck “Boka samtal” på leaden",
           m.meetUrl ? `<${m.meetUrl}|Videolänk>` : "",
           m.location ? esc(m.location) : "",
@@ -105,5 +106,17 @@ export function bookingMessage(o: { meeting: Meeting; lead: Meeting | null; who:
       ),
       buttons.length ? { type: "actions", elements: buttons } : null,
     ]),
+  }
+}
+
+/** Diagnos utan namn: vad boten ser bland kommande kalenderhändelser. */
+export function bookingDiagnosis(cal: Meeting[], crm: Meeting[], now: Date, sinceMs: number) {
+  const upcoming = cal.filter((m) => m.source === "gcal" && !m.allDay && Date.parse(m.start) > now.getTime())
+  const recent = upcoming.filter((m) => m.created && Date.parse(m.created) >= now.getTime() - sinceMs)
+  return {
+    upcoming: upcoming.length,
+    recent: recent.length,
+    external: recent.filter((m) => m.external).length,
+    crm: recent.filter((m) => crm.some((c) => sameMeeting(c, m))).length,
   }
 }

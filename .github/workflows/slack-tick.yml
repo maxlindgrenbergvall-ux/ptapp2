@@ -1,4 +1,4 @@
-# Slackbottarna (v83, v85): anropar GET /api/crm/slack/tick var 10:e minut.
+# Slackbottarna (v83, v85, v86): anropar GET /api/crm/slack/tick var 10:e minut.
 # v85: inga inlägg om enskilda möten. Rutten skickar i stället (svensk tid):
 # morgonrapport vardagar 07:00, söndagsrapport 18:00, veckoanalys fredagar 20:00
 # och Dev Helpers Patch Notes (fredagar 16:00), plus PT:er som skapar konto.
@@ -21,6 +21,10 @@ on:
         type: choice
         default: ingen
         options: [ingen, morning, sunday, friday, patchnotes]
+      booking:
+        description: Testa kalendernotisen (senaste kundmötet i kalendern)
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -43,6 +47,7 @@ jobs:
           url="$SLACK_TICK_URL"
           sep="?"
           if [ "${{ inputs.test }}" = "true" ]; then url="$url?test=1"; sep="&"; fi
+          if [ "${{ inputs.booking }}" = "true" ]; then url="$url${sep}booking=latest"; sep="&"; fi
           case "${{ inputs.report }}" in
             morning|sunday|friday|patchnotes) url="$url${sep}report=${{ inputs.report }}" ;;
           esac

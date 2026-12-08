@@ -25,6 +25,10 @@ Interna möten ger ingen notis. Står mötet redan i CRM:et visas leadens namn (
 CRM:et ✅"), annars en påminnelse om att trycka **Boka samtal**. Gästernas e-postadresser
 används bara för att avgöra vad som är externt och skickas aldrig till Slack.
 `SLACK_CALENDAR_PINGS=off` stänger av notiserna.
+Testa: *Actions → Mötesboten → Run workflow → "Testa kalendernotisen"* skickar notisen för det
+senast inlagda kundmötet (de senaste 14 dagarna), märkt 🧪 Testutskick. Svaret i körningens
+logg (`booking`) visar bara antal: kommande händelser, nyligen inlagda, med extern gäst och
+kopplade till CRM:et – inga namn, eftersom loggarna kan vara publika.
 
 Morgon- och söndagsrapporten har knapparna **Simons möten** och **Max möten**. Ett klick
 visar personens möten (dagens resp. kommande veckans) som ett *ephemeral*-meddelande –
