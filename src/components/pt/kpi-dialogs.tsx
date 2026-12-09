@@ -21,7 +21,7 @@ export function TileButton({ children, onClick, testId, label }: { children: Rea
       onClick={onClick}
       aria-label={label}
       data-testid={testId}
-      className="group relative rounded-2xl text-left outline-none transition-transform duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-[0.98] motion-reduce:hover:translate-y-0 [&>div]:h-full [&>div]:transition-colors [&>div]:duration-200 hover:[&>div]:border-primary/50"
+      className="group relative rounded-3xl text-left outline-none transition-transform duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-[0.98] motion-reduce:hover:translate-y-0 [&>div]:h-full [&>div]:transition-colors [&>div]:duration-200 hover:[&>div]:border-primary/50"
     >
       {children}
       <ChevronRight className="absolute right-3 bottom-3 size-4 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden />

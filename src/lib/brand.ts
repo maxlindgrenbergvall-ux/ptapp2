@@ -12,4 +12,10 @@ export const BRAND = {
   contactEmail: "kontakt@coavira.fit",
   /** Support för appen (supportsidan – krävs av App Store och Google Play). */
   supportEmail: "support@coavira.fit",
+  /** v89: bolaget bakom appen (avtalspart, personuppgiftsansvarig, avsändare i utskick). */
+  legalName: "Coavira AB",
+  orgNumber: "559619-3671",
 } as const
+
+/** "Coavira AB (org.nr 559619-3671)" – för avtal, policyer och sidfötter. */
+export const COMPANY_LINE = `${BRAND.legalName} (org.nr ${BRAND.orgNumber})`

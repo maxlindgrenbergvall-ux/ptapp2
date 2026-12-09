@@ -468,6 +468,8 @@ export interface GoalProfile {
   activity: ActivityLevel
   /** Reglaget: önskad viktförändring per vecka (negativt = nedgång). */
   weeklyChangeKg: number
+  /** v89: extra rörelse per dag (kcal) som ingår i energibehovet. Saknas före migrationen. */
+  extraBurnKcal?: number
   startedAt: ISODate
   targets: MacroTargets
   updatedAt?: string

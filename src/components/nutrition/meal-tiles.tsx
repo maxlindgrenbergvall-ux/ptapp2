@@ -5,6 +5,7 @@ import * as React from "react"
 
 import { AnimatedNumber } from "@/components/motion"
 import { useSpring } from "@/lib/spring"
+import type { MealEstimate } from "@/lib/nutrition/meal-split"
 import { MEAL_LABEL, MEAL_TYPES } from "@/lib/recipes/goals"
 import { cn } from "@/lib/utils"
 import type { FoodEntry, MealType } from "@/types/domain"
@@ -34,17 +35,28 @@ function totals(entries: FoodEntry[]): Totals {
  * v67: staplarna glider med samma fjäder som vattenglaset, gramtalen räknar
  * mjukt och brickan gör en liten studs när något loggas till den.
  */
-export function MealTiles({ entries, selected, onQuickAdd }: { entries: FoodEntry[]; selected: MealType; onQuickAdd: (meal: MealType) => void }) {
+export function MealTiles({
+  entries,
+  selected,
+  onQuickAdd,
+  estimates,
+}: {
+  entries: FoodEntry[]
+  selected: MealType
+  onQuickAdd: (meal: MealType) => void
+  /** v89: uppskattat intag per måltid utifrån dagsmålet och målbilden. */
+  estimates?: Record<MealType, MealEstimate> | null
+}) {
   return (
     <div className="grid grid-cols-2 gap-2" data-testid="meal-tiles">
       {MEAL_TYPES.map((m) => (
-        <MealTile key={m} meal={m} totals={totals(entries.filter((e) => e.meal === m))} selected={selected === m} onQuickAdd={() => onQuickAdd(m)} />
+        <MealTile key={m} meal={m} totals={totals(entries.filter((e) => e.meal === m))} selected={selected === m} onQuickAdd={() => onQuickAdd(m)} estimate={estimates?.[m]} />
       ))}
     </div>
   )
 }
 
-function MealTile({ meal, totals: t, selected, onQuickAdd }: { meal: MealType; totals: Totals; selected: boolean; onQuickAdd: () => void }) {
+function MealTile({ meal, totals: t, selected, onQuickAdd, estimate }: { meal: MealType; totals: Totals; selected: boolean; onQuickAdd: () => void; estimate?: MealEstimate }) {
   const Icon = ICON[meal]
   // Räknar upp när en post läggs till medan sidan är öppen (inte vid sidladdning).
   const [track, setTrack] = React.useState({ n: t.count, bumps: 0 })
@@ -65,28 +77,31 @@ function MealTile({ meal, totals: t, selected, onQuickAdd }: { meal: MealType; t
   const c = t.carbs * 4
   const f = t.fat * 9
   const sum = p + c + f
-  const share = (x: number) => (sum > 0 ? x / sum : 0)
+  // v89: med ett uppskattat måltidsmål fylls stapeln mot målet (i makrofärgerna); annars visar den bara fördelningen.
+  const fill = estimate && estimate.kcal > 0 ? Math.min(1, t.kcal / estimate.kcal) : 1
+  const share = (x: number) => (sum > 0 ? (x / sum) * fill : 0)
   const label = MEAL_LABEL[meal]
   const kcal = Math.round(t.kcal)
+  const over = estimate ? kcal - estimate.kcal : 0
 
   return (
     <section
       ref={tileRef}
       className={cn(
-        "glass-tile relative flex h-[10.25rem] flex-col justify-between overflow-hidden rounded-3xl p-3.5 transition-[box-shadow] duration-300 will-change-transform",
+        "glass-tile relative flex h-[10.75rem] flex-col justify-between overflow-hidden rounded-3xl p-3.5 transition-[box-shadow] duration-300",
         selected && "shadow-[inset_0_0_0_1px_rgb(132_204_22/0.45)]"
       )}
-      aria-label={`${label}: ${kcal} kcal`}
+      aria-label={`${label}: ${kcal} kcal${estimate ? ` av uppskattat ${estimate.kcal} kcal` : ""}`}
       data-testid="meal-tile"
       data-meal={meal}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 space-y-1.5">
           <span className="relative flex size-8 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-[#84cc16]">
-            <Icon className="size-4" aria-hidden />
+            <Icon className="size-4" strokeWidth={2.25} aria-hidden />
             {track.bumps > 0 && <span key={track.bumps} aria-hidden className="ring-burst" />}
           </span>
-          <span className="block truncate text-[13px] font-medium text-white/80">{label}</span>
+          <span className="block truncate text-sm font-semibold text-white">{label}</span>
         </div>
         <button
           type="button"
@@ -101,27 +116,36 @@ function MealTile({ meal, totals: t, selected, onQuickAdd }: { meal: MealType; t
 
       <div className="space-y-2">
         <div className="flex items-baseline gap-1">
-          <span key={track.bumps} className={cn("text-2xl font-semibold tracking-tight tabular", track.bumps > 0 && "settle-in", kcal === 0 && "text-white/35")} data-testid="meal-tile-kcal">
+          <span key={track.bumps} className={cn("text-[1.625rem] leading-none font-bold tracking-tight tabular", track.bumps > 0 && "settle-in", kcal === 0 && "text-white/40")} data-testid="meal-tile-kcal">
             <AnimatedNumber value={kcal} />
           </span>
-          <span className="text-xs text-white/45">kcal</span>
-          <span className="ml-auto text-[11px] text-white/40 tabular">{t.count === 0 ? "Tomt" : `${t.count} st`}</span>
+          {estimate ? (
+            <span className="text-xs font-medium text-white/60 tabular" data-testid="meal-tile-target">
+              / {estimate.kcal} kcal
+            </span>
+          ) : (
+            <span className="text-xs font-medium text-white/60">kcal</span>
+          )}
+          <span className={cn("ml-auto text-xs font-medium tabular", over > 50 ? "text-amber-300" : "text-white/55")}>
+            {t.count === 0 ? "Tomt" : estimate ? (over > 50 ? `+${over}` : over < -10 ? `${-over} kvar` : "✓") : `${t.count} st`}
+          </span>
         </div>
         {/* Segmenterad stapel: tre lager som skalas från vänster (bara transform). */}
-        <div className="relative h-1.5 overflow-hidden rounded-full bg-white/[0.07]" aria-hidden>
+        <div className="relative h-1.5 overflow-hidden rounded-full bg-white/[0.09]" aria-hidden>
           <SpringSegment share={share(p) + share(c) + share(f)} className="bg-white/20" />
           <SpringSegment share={share(p) + share(c)} className="bg-white/45" />
           <SpringSegment share={share(p)} className="bg-[#84cc16]" />
         </div>
-        <div className="flex gap-2.5 text-[11px] tabular">
-          <span className="text-[#84cc16]">
-            P <AnimatedNumber value={Math.round(t.protein)} /> g
+        <div className="flex justify-between gap-1.5 text-xs font-medium whitespace-nowrap tabular">
+          <span className="text-[#a3e635]">
+            P <AnimatedNumber value={Math.round(t.protein)} />
+            {estimate && estimate.protein > 0 ? <span className="text-[#a3e635]/60">/{estimate.protein}</span> : null}g
           </span>
-          <span className="text-white/60">
-            K <AnimatedNumber value={Math.round(t.carbs)} /> g
+          <span className="text-white/75">
+            K <AnimatedNumber value={Math.round(t.carbs)} />g
           </span>
-          <span className="text-white/40">
-            F <AnimatedNumber value={Math.round(t.fat)} /> g
+          <span className="text-white/55">
+            F <AnimatedNumber value={Math.round(t.fat)} />g
           </span>
         </div>
       </div>

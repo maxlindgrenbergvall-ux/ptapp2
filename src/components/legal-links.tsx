@@ -1,6 +1,6 @@
 "use client"
 
-import { ExternalLink, FileText, LifeBuoy, ShieldCheck, Users } from "lucide-react"
+import { ExternalLink, FileText, HeartPulse, LifeBuoy, ShieldCheck, Users } from "lucide-react"
 import Link from "next/link"
 
 import { Checkbox } from "@/components/ui/checkbox"
@@ -25,6 +25,7 @@ export function LegalLinksCard() {
     { href: PRIVACY_URL, label: "Integritetspolicy", icon: ShieldCheck },
     { href: TERMS_URL, label: "Användarvillkor", icon: FileText },
     { href: COMMUNITY_URL, label: "Communityregler", icon: Users },
+    { href: "/halsa-och-ansvar", label: "Hälsa & ansvar", icon: HeartPulse },
     { href: SUPPORT_URL, label: "Support och kontakt", icon: LifeBuoy },
   ]
   return (

@@ -19,6 +19,7 @@ import {
   Weight,
   type LucideIcon,
 } from "lucide-react"
+import Link from "next/link"
 import * as React from "react"
 
 import { GoalProjectionChart } from "@/components/goals/goal-chart"
@@ -29,7 +30,9 @@ import { type DraftField, type GoalDraft, planInput } from "@/lib/goals/draft"
 import {
   ACTIVITY_INFO,
   ACTIVITY_LEVELS,
+  clampExtraBurn,
   clampRate,
+  EXTRA_BURN_OPTIONS,
   formatRate,
   GOAL_DISCLAIMER,
   GOAL_INFO,
@@ -284,7 +287,7 @@ export function GoalResults({ draft, onChange, errors = {} }: { draft: GoalDraft
           {fmt(t.kcal)} <span className="text-base font-medium text-muted-foreground">kcal</span>
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
-          BMR {fmt(plan.bmr)} kcal × aktivitet = TDEE {fmt(plan.tdee)} kcal
+          BMR {fmt(plan.bmr)} kcal × aktivitet{plan.extraBurnKcal > 0 && <> + rörelse {fmt(plan.extraBurnKcal)}</>} = TDEE {fmt(plan.tdee)} kcal
           {adjust !== 0 && <> · {adjust < 0 ? "underskott" : "överskott"} {fmt(Math.abs(adjust))} kcal/dag</>}
         </p>
         <MacroSplitBar value={t} className="mt-3" />
@@ -319,6 +322,24 @@ export function GoalResults({ draft, onChange, errors = {} }: { draft: GoalDraft
       {mode !== "maintain" && (
         <div className="space-y-4 rounded-2xl border bg-card p-4">
           <RateSlider goals={input.goals} value={draft.weeklyChangeKg} onChange={(weeklyChangeKg) => onChange({ weeklyChangeKg })} />
+          {(mode === "cut" || mode === "recomp") && (
+            <ExtraBurnPicker
+              value={clampExtraBurn(draft.extraBurnKcal)}
+              onChange={(extraBurnKcal) => onChange({ extraBurnKcal })}
+              requested={input.weeklyChangeKg}
+              effective={plan.effectiveWeeklyChangeKg}
+              needed={plan.neededExtraBurnKcal}
+            />
+          )}
+          <p className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground" data-testid="rate-disclaimer">
+            <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            <span>
+              Siffrorna är uppskattningar och skiljer sig från person till person.{" "}
+              <Link href="/halsa-och-ansvar" className="font-medium text-foreground underline underline-offset-4" data-testid="goal-disclaimer-link">
+                Hälsa &amp; ansvar
+              </Link>
+            </span>
+          </p>
           <div className="space-y-1.5">
             <Label htmlFor="goal-target">
               <Target className="size-4 text-muted-foreground" /> Målvikt (valfritt)
@@ -376,6 +397,59 @@ export function GoalResults({ draft, onChange, errors = {} }: { draft: GoalDraft
   )
 }
 
+// ------------------------------------------------------ extra rörelse (v89) ---
+/**
+ * Det andra reglaget för en snabbare nedgång: extra förbränning per dag höjer
+ * energibehovet, så att underskottet kan bli större utan att man äter mindre.
+ * Når man inte den valda takten visas hur mycket rörelse som saknas (en knapp).
+ */
+function ExtraBurnPicker({ value, onChange, requested, effective, needed }: { value: number; onChange: (kcal: number) => void; requested: number; effective: number; needed: number }) {
+  const short = Math.abs(effective) < Math.abs(requested) - 0.02
+  const suggestion = Math.min(1000, value + needed)
+  return (
+    <div className="space-y-2.5" data-testid="extra-burn">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="flex items-center gap-1.5 text-sm font-medium">
+          <Footprints className="size-4 text-muted-foreground" aria-hidden /> Extra rörelse per dag
+        </p>
+        <span className="text-xs text-muted-foreground tabular">{value > 0 ? `+${fmt(value)} kcal` : "ingen"}</span>
+      </div>
+      <div className="grid grid-cols-5 gap-1.5" role="group" aria-label="Extra rörelse per dag">
+        {EXTRA_BURN_OPTIONS.map((o) => (
+          <button
+            key={o.kcal}
+            type="button"
+            aria-pressed={value === o.kcal}
+            title={o.hint}
+            onClick={() => onChange(o.kcal)}
+            className={cn(
+              "min-h-11 rounded-xl border px-1 py-1 text-center text-xs leading-tight font-medium tabular transition-colors",
+              value === o.kcal ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted/60"
+            )}
+            data-testid="extra-burn-option"
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground">{EXTRA_BURN_OPTIONS.find((o) => o.kcal === value)?.hint ?? `ca ${fmt(value)} kcal extra per dag`} · ingår i ditt energibehov, så du får äta lite mer.</p>
+      {short && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-xs" data-testid="extra-burn-hint">
+          <span>
+            Takten blir <b className="tabular">{formatRate(effective)}</b> eftersom kalorimålet har ett golv.
+            {needed > 0 && suggestion > value && <> För {formatRate(requested)} behövs ca {fmt(needed)} kcal mer rörelse per dag.</>}
+          </span>
+          {needed > 0 && suggestion > value && (
+            <button type="button" onClick={() => onChange(suggestion)} className="min-h-9 rounded-full bg-primary px-3 font-semibold text-primary-foreground" data-testid="extra-burn-apply">
+              Lägg till +{fmt(suggestion - value)} kcal
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** Friskrivningen (heads-up) – längst ned i intro-flödet och under Profil → Mål. */
 export function GoalDisclaimer({ className }: { className?: string }) {
   return (
@@ -383,7 +457,10 @@ export function GoalDisclaimer({ className }: { className?: string }) {
       <Info className="mt-0.5 size-4 shrink-0 text-foreground/60" aria-hidden />
       <p>
         <span className="sr-only">Heads up: </span>
-        {GOAL_DISCLAIMER}
+        {GOAL_DISCLAIMER}{" "}
+        <Link href="/halsa-och-ansvar" className="font-medium text-foreground underline underline-offset-4" data-testid="goal-disclaimer-link">
+          Läs Hälsa &amp; ansvar
+        </Link>
       </p>
     </aside>
   )

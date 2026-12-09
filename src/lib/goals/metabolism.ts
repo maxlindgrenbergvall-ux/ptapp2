@@ -174,7 +174,25 @@ export interface PlanInput extends BodyInput {
   goals: GoalKey[]
   /** Önskad viktförändring per vecka (reglaget). */
   weeklyChangeKg: number
+  /** v89: extra förbränning per dag (promenader, cardio) utöver aktivitetsnivån. */
+  extraBurnKcal?: number
 }
+
+/**
+ * v89: extra rörelse per dag. Höjer energibehovet, så att ett större underskott
+ * ryms utan att man äter mindre – det andra reglaget för en snabbare nedgång.
+ */
+export const EXTRA_BURN_OPTIONS: { kcal: number; label: string; hint: string }[] = [
+  { kcal: 0, label: "Ingen", hint: "Bara aktivitetsnivån" },
+  { kcal: 150, label: "+150", hint: "ca 30 min promenad" },
+  { kcal: 300, label: "+300", hint: "ca 6 000 extra steg" },
+  { kcal: 450, label: "+450", hint: "ca 45 min cardio" },
+  { kcal: 600, label: "+600", hint: "ca 60 min cardio" },
+]
+export const EXTRA_BURN_MAX = 1000
+export const clampExtraBurn = (n: number | undefined) => (n === undefined || !Number.isFinite(n) ? 0 : Math.round(clamp(n, 0, EXTRA_BURN_MAX) / 10) * 10)
+/** Snabbare än så här (kg/vecka) räknas som intensivt: energigolvet sänks från BMR till MIN_KCAL. */
+export const INTENSE_RATE = 0.5
 
 export interface NutritionPlanResult {
   mode: PlanMode
@@ -188,6 +206,14 @@ export interface NutritionPlanResult {
   /** Energiintaget höjdes till golvet (BMR eller MIN_KCAL). */
   floored: boolean
   floorKcal: number
+  /** v89: extra rörelse per dag som ingår i energibehovet. */
+  extraBurnKcal: number
+  /** v89: intensiv takt – kalorimålet får ligga under BMR (men aldrig under MIN_KCAL). */
+  intense: boolean
+  /** v89: kalorimålet ligger under den basala ämnesomsättningen. */
+  belowBmr: boolean
+  /** v89: extra rörelse per dag (kcal, avrundat uppåt till 50) som behövs för den önskade takten – 0 om den redan nås. */
+  neededExtraBurnKcal: number
   proteinPerKg: number
   carbsPerKg: number
   warnings: string[]
@@ -226,9 +252,12 @@ export function computePlan(input: PlanInput): NutritionPlanResult {
   const mode = planMode(goals)
   const rate = clampRate(mode, input.weeklyChangeKg)
   const base = bmr(input)
-  const total = tdee(input, input.activity)
+  const extraBurn = clampExtraBurn(input.extraBurnKcal)
+  const total = tdee(input, input.activity) + extraBurn
   const adjust = rate < 0 ? (rate * KCAL_PER_KG_LOSS) / 7 : (rate * KCAL_PER_KG_GAIN) / 7
-  const floorKcal = Math.max(MIN_KCAL[input.sex], round(base, 10))
+  // v89: intensiv takt (> 0,5 kg/v) får gå under BMR – ned till lägsta rekommenderade intag.
+  const intense = rate < -INTENSE_RATE - 1e-9
+  const floorKcal = intense ? MIN_KCAL[input.sex] : Math.max(MIN_KCAL[input.sex], round(base, 10))
   const raw = total + adjust
   const floored = raw < floorKcal && adjust < 0
   const kcal = round(floored ? floorKcal : raw, 10)
@@ -268,9 +297,16 @@ export function computePlan(input: PlanInput): NutritionPlanResult {
   // --- varningar
   const warnings: string[] = []
   const b = bmi(input.weightKg, input.heightCm)
+  const neededExtraBurnKcal = floored ? Math.min(EXTRA_BURN_MAX, Math.ceil((floorKcal - raw) / 50) * 50) : 0
+  const belowBmr = adjust < 0 && kcal < base - 5
   if (floored) {
     warnings.push(
-      `Underskottet begränsas så att du inte äter under ${floorKcal} kcal per dag (din basala ämnesomsättning eller lägsta rekommenderade intag). Takten blir då ungefär ${formatRate(round(effective, 0.05))}.`
+      `Underskottet begränsas så att du inte äter under ${floorKcal} kcal per dag (${intense ? "lägsta rekommenderade intag" : "din basala ämnesomsättning eller lägsta rekommenderade intag"}). Takten blir då ungefär ${formatRate(round(effective, 0.05))}.${neededExtraBurnKcal > 0 && extraBurn + neededExtraBurnKcal <= EXTRA_BURN_MAX ? ` Med ca ${neededExtraBurnKcal} kcal mer rörelse per dag når du den takt du valt.` : ""}`
+    )
+  }
+  if (belowBmr) {
+    warnings.push(
+      `Intensiv takt: kalorimålet ligger under din basala ämnesomsättning (ca ${round(base, 10)} kcal). Kör det i högst några veckor åt gången, ät mycket protein, sov ordentligt och gå upp i kalorier om du blir yr, frusen eller orkeslös.`
     )
   }
   if (rate < 0 && Math.abs(effective) > input.weightKg * 0.01) {
@@ -292,6 +328,10 @@ export function computePlan(input: PlanInput): NutritionPlanResult {
     effectiveWeeklyChangeKg: Math.round(effective * 100) / 100,
     floored,
     floorKcal,
+    extraBurnKcal: extraBurn,
+    intense,
+    belowBmr,
+    neededExtraBurnKcal,
     proteinPerKg,
     carbsPerKg: Math.round((targets.carbs / input.weightKg) * 10) / 10,
     warnings,

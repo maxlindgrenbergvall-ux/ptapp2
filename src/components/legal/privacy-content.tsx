@@ -1,10 +1,14 @@
 import { CookieSettingsButton } from "@/components/cookie-banner"
+import { BRAND, COMPANY_LINE } from "@/lib/brand"
 
 /** Integritetspolicyn (utkast) – visas på /integritet och som del 2 i /avtal. */
 export function PrivacyContent() {
   return (
     <>
     <div className="space-y-4 text-sm leading-relaxed text-muted-foreground">
+      <p>
+        <strong className="text-foreground">Personuppgiftsansvarig:</strong> {COMPANY_LINE}, {BRAND.contactEmail}.
+      </p>
       <p>
         <strong className="text-foreground">Vad vi sparar:</strong> namn, e-post, dina träningspass och loggade set, vikt,
         kostschema, avbockade måltider, meddelanden med din PT och bokningar.

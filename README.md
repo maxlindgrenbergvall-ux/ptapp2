@@ -585,6 +585,18 @@ Varukorgen och köpdialogen visar *Serviceavgift (5 %)* eller *Serviceavgift (10
 - **Kontroll före inloggning:** appen kontrollerar igen innan webbläsaren öppnas, och visar annars ett vänligt fel med hänvisning till e-post och lösenord.
 - **Ingen uppkoppling:** går inställningarna inte att läsa visas båda knapparna som förut.
 
+## Nytt i v89: snabbare viktnedgång, kalorier per måltid, Hälsa & ansvar och appen i reklamfilmernas stil
+
+- **Viktnedgång upp till 1 kg/vecka:** tidigare stoppade golvet (aldrig under BMR) takten på ca 0,4–0,5 kg/v trots att reglaget gick till 1. Nu: *Intensiv* (snabbare än 0,5 kg/v) får gå under BMR men aldrig under 1 200 kcal (kvinnor) / 1 500 kcal (män), med en tydlig varning. Nytt reglage **Extra rörelse per dag** (+150 … +600 kcal) höjer energibehovet; räcker inte golvet visas den faktiska takten och en knapp "Lägg till +N kcal" som når vald takt (`src/lib/goals/metabolism.ts`).
+- **Hälsa & ansvar** (`/halsa-och-ansvar`): friskrivning – uppskattningar, inte medicinska råd, skillnader mellan personer, när man ska prata med vården, intensiv takt och ansvarsbegränsning. Länkas direkt under takt-mätaren, från friskrivningen, kostloggen och Inställningar → Villkor och integritet.
+- **Kostbrickorna:** skarpare (ingen backdrop-filter eller eget GPU-lager som gjorde text suddig i Safari, större och kontrastrikare text) och med **uppskattat intag per måltid**, t.ex. "0 / 600 kcal" och protein per måltid. Fördelningen följer målbilden: viktnedgång = mättande lunch och middag, muskelmassa = större mellanmål, kondition = mer energi tidigt (`src/lib/nutrition/meal-split.ts`). PT:ns kostschema går före det egna dagsmålet.
+- **Layouten** i reklamfilmernas och startbildspelets formspråk: glaskort med lime-glöd och ljuskant, ljuskägla i bakgrunden, täta extrafeta rubriker med lime punkt ("Översikt."), hälsningen med namnet i lime och större siffror i KPI-korten – i både klient- och PT-appen.
+- **Coavira AB, org.nr 559619-3671** står i villkoren, integritetspolicyn (personuppgiftsansvarig), PT-avtalet, supportsidan, landningssidans sidfot, Hälsa & ansvar och som avsändare i CRM-mejlens sidfot (`BRAND.legalName`/`orgNumber`).
+- **Inget Apple Pay:** PT:er tar betalt med kort via Stripe – texterna i bildspelet, PT-introt och betalningsillustrationen är ändrade (alla fem språken).
+- **Startsidan:** bakåtpilen från *Jag tränar*/*Jag är PT* stannar nu på valet – även efter omladdning – tills man väljer igen.
+
+**Migration:** `supabase/migrations/20261210000000_v89_goal_extra_burn.sql` · **Tester:** `supabase/tests/rls_v89.test.sql`, `e2e/goals.unit.ts`, `e2e/meal-split.unit.ts`, `e2e/v89-mal-kost-layout.test.mjs`
+
 ## Nytt i v88: två knappar på startsidan – "Jag tränar" och "Jag är PT"
 
 - **Startsidan** (`/kom-igang`) har två tydliga val under bildspelet: *Jag tränar* (lime) och *Jag är PT*. Knappen glider upp till en rollbricka i sidhuvudet, och panelen för den valda rollen tonar in. Bakåtpilen (eller telefonens bakåt-gest) tar en tillbaka till valet.

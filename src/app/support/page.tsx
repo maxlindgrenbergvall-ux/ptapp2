@@ -35,6 +35,9 @@ export default function SupportPage() {
           </a>{" "}
           så svarar vi så snart vi kan.
         </p>
+        <p className="text-xs">
+          {BRAND.name} drivs av {BRAND.legalName} · Org.nr {BRAND.orgNumber}
+        </p>
         <dl className="space-y-4">
           {FAQ.map(({ q, a }) => (
             <div key={q}>

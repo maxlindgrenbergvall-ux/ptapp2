@@ -84,9 +84,9 @@ await slider.press("End")
 await p.waitForFunction(() => document.querySelector("[data-testid=rate-value]")?.textContent?.includes("−1"))
 const intense = await kcal()
 check(intense < std, `intensiv −1,0 kg/v: ${intense} kcal (räknas om i realtid)`)
-// −1 100 kcal/dag skulle hamna under BMR (1 788 kcal) – golvet slår till och den faktiska takten visas.
+// v89: intensiv takt får gå under BMR (1 788 kcal) men aldrig under 1 500 (män) – med en tydlig varning.
 const warnings = await p.locator("[data-testid=goal-warnings]").innerText()
-check(intense === 1790 && /Underskottet begränsas/.test(warnings) && /Takten blir då ungefär −0,9/.test(warnings), "energigolvet: aldrig under BMR, faktisk takt visas")
+check(intense === 1670 && /basala ämnesomsättning/.test(warnings) && !/Underskottet begränsas/.test(warnings), "intensiv takt: under BMR men över golvet, med varning (v89)")
 await p.click('[data-testid=rate-slider] button:has-text("Skonsam")')
 const gentle = await kcal()
 check(gentle > std && Math.abs(gentle - std - 275) <= 10, `skonsam −0,25 kg/v: ${gentle} kcal`)

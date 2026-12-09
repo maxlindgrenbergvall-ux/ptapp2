@@ -15,7 +15,7 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card"
       className={cn(
-        "flex flex-col gap-6 rounded-2xl border border-border/70 bg-card py-6 text-card-foreground shadow-card",
+        "flex flex-col gap-6 rounded-3xl border border-border/70 bg-card py-6 text-card-foreground shadow-card",
         !/(^|\s)gap-/.test(own) && "max-sm:gap-4",
         !/(^|\s)py-/.test(own) && "max-sm:py-4",
         className

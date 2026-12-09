@@ -220,6 +220,8 @@ interface GoalRow {
   target_weight_kg: number | string | null
   activity_level: ActivityLevel
   weekly_change_kg: number | string
+  /** v89 (saknas före migrationen). */
+  extra_burn_kcal?: number | null
   started_at: string
   target_kcal: number
   target_protein_g: number
@@ -609,6 +611,7 @@ const toGoalProfile = (r: GoalRow): GoalProfile => ({
   targetWeightKg: r.target_weight_kg === null ? undefined : Number(r.target_weight_kg),
   activity: r.activity_level,
   weeklyChangeKg: Number(r.weekly_change_kg),
+  ...(r.extra_burn_kcal !== undefined && r.extra_burn_kcal !== null ? { extraBurnKcal: Number(r.extra_burn_kcal) } : {}),
   startedAt: r.started_at,
   targets: { kcal: r.target_kcal, protein: r.target_protein_g, carbs: r.target_carbs_g, fat: r.target_fat_g },
   updatedAt: r.updated_at,
@@ -664,6 +667,7 @@ export const goalRow = (clientId: string, g: GoalProfile) => ({
   target_weight_kg: g.targetWeightKg ?? null,
   activity_level: g.activity,
   weekly_change_kg: g.weeklyChangeKg,
+  ...(g.extraBurnKcal !== undefined ? { extra_burn_kcal: g.extraBurnKcal } : {}),
   started_at: g.startedAt,
   target_kcal: g.targets.kcal,
   target_protein_g: g.targets.protein,

@@ -19,7 +19,7 @@ export const ONBOARDING_PATH_FOR: Record<UserRole, string> = {
 }
 
 /** Sidor som går att öppna mitt i intro-flödet (avtalen, återställning, Stripe-retur). */
-export const ALLOWED_DURING_ONBOARDING = ["/avtal", "/villkor", "/communityregler", "/integritet", "/nytt-losenord", "/konto-raderat", "/app-retur", "/auth/", "/api/"]
+export const ALLOWED_DURING_ONBOARDING = ["/avtal", "/villkor", "/communityregler", "/halsa-och-ansvar", "/integritet", "/nytt-losenord", "/konto-raderat", "/app-retur", "/auth/", "/api/"]
 
 export type LegalDocument = "terms" | "privacy" | "community" | "pt_agreement" | "gdpr_dpa"
 

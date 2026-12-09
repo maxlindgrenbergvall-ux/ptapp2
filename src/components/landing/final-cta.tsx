@@ -625,7 +625,7 @@ export function LandingFooter() {
         </motion.div>
 
         <div className="mt-8 flex flex-wrap items-center justify-between gap-x-6 border-t border-white/10 pt-3 text-xs text-muted-foreground sm:text-sm md:mt-0 md:pt-6">
-          <p>© 2026 {BRAND.name}</p>
+          <p>© 2026 {BRAND.legalName} · Org.nr {BRAND.orgNumber}</p>
           <CookieSettingsButton className="min-h-11 underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring" />
           <p className="order-last w-full sm:order-none sm:w-auto">
             Byggt i Sverige <span aria-hidden>🇸🇪</span> · Data lagras inom EU

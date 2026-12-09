@@ -3,7 +3,7 @@
  * tomma medan man fyller i, valideras här och blir en GoalProfile med
  * färdigräknade kalorimål.
  */
-import { ageFromBirthYear, clampRate, computePlan, LIMITS, planMode, type PlanInput } from "@/lib/goals/metabolism"
+import { ageFromBirthYear, clampExtraBurn, clampRate, computePlan, LIMITS, planMode, type PlanInput } from "@/lib/goals/metabolism"
 import { todayISO } from "@/lib/date"
 import type { ActivityLevel, GoalKey, GoalProfile, ID, Sex } from "@/types/domain"
 
@@ -16,6 +16,8 @@ export interface GoalDraft {
   targetWeightKg?: number
   activity?: ActivityLevel
   weeklyChangeKg?: number
+  /** v89: extra rörelse per dag (kcal). */
+  extraBurnKcal?: number
 }
 
 export type DraftField = "goals" | "sex" | "age" | "heightCm" | "weightKg" | "targetWeightKg" | "activity"
@@ -58,6 +60,7 @@ export function planInput(d: GoalDraft): (PlanInput & { targetWeightKg?: number 
     activity: d.activity!,
     goals,
     weeklyChangeKg: clampRate(mode, d.weeklyChangeKg),
+    extraBurnKcal: mode === "cut" || mode === "recomp" ? clampExtraBurn(d.extraBurnKcal) : 0,
     targetWeightKg: mode === "maintain" ? undefined : target,
   }
 }
@@ -73,6 +76,7 @@ export function draftFromProfile(p: GoalProfile | undefined, fallbackWeight?: nu
     targetWeightKg: p.targetWeightKg,
     activity: p.activity,
     weeklyChangeKg: p.weeklyChangeKg,
+    extraBurnKcal: p.extraBurnKcal,
   }
 }
 
@@ -95,6 +99,8 @@ export function profileFromDraft(d: GoalDraft, clientId: ID, previous?: GoalProf
     targetWeightKg: input.targetWeightKg,
     activity: input.activity,
     weeklyChangeKg: input.weeklyChangeKg,
+    // Sparas bara när kolumnen finns (v89) eller när ett värde har valts.
+    ...(d.extraBurnKcal !== undefined || previous?.extraBurnKcal !== undefined ? { extraBurnKcal: input.extraBurnKcal ?? 0 } : {}),
     startedAt: previous && !goalsChanged ? previous.startedAt : todayISO(),
     targets: plan.targets,
   }

@@ -72,7 +72,7 @@ export interface RunResult {
 async function sendViaResend(log: EmailLog, token: string, sourceUrl: string | null, kind: TemplateKind): Promise<{ id: string } | { error: string; retry: boolean }> {
   const base = (process.env.RESEND_API_BASE?.trim() || "https://api.resend.com").replace(/\/$/, "")
   const link = unsubscribeUrl(token)
-  const footer = footerText({ unsubscribeUrl: link, sourceUrl, sender: `${BRAND.name}`, contactEmail: BRAND.contactEmail, kind })
+  const footer = footerText({ unsubscribeUrl: link, sourceUrl, sender: `${BRAND.legalName}, org.nr ${BRAND.orgNumber}`, contactEmail: BRAND.contactEmail, kind })
   try {
     const res = await fetch(`${base}/emails`, {
       method: "POST",

@@ -1,12 +1,15 @@
 import Link from "next/link"
 
-import { BRAND } from "@/lib/brand"
+import { BRAND, COMPANY_LINE } from "@/lib/brand"
 
 /** Användarvillkoren (utkast) – visas på /villkor och som del 1 i /avtal. */
 export function TermsContent() {
   return (
     <>
     <div className="space-y-4 text-sm leading-relaxed text-muted-foreground">
+      <p>
+        <strong className="text-foreground">Vem vi är:</strong> {BRAND.name} drivs av {COMPANY_LINE}. Villkoren gäller mellan dig och {BRAND.legalName}.
+      </p>
       <p>
         <strong className="text-foreground">PT:er:</strong> PT:er skapar sitt konto själva. Profilen visas i Hitta PT först när {BRAND.name}
         granskat certifikaten manuellt ({BRAND.certificationEmail}). PT:n sätter själv sina priser och ansvarar för sin coachning.

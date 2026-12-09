@@ -2,6 +2,7 @@
 
 import { reward } from "@/components/rewards"
 import { Droplet, Minus, Moon, Pencil, Plus, RefreshCw, Unplug, Utensils, Watch, X } from "lucide-react"
+import Link from "next/link"
 import * as React from "react"
 import { toast } from "sonner"
 
@@ -14,7 +15,9 @@ import { MealTiles } from "@/components/nutrition/meal-tiles"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { confirmDialog } from "@/components/ui/confirm"
+import { nutritionPlansFor } from "@/lib/data/selectors"
 import { useAppData } from "@/lib/data/store"
+import { mealEstimates, mealSplitFor, SPLIT_LABEL } from "@/lib/nutrition/meal-split"
 import { addDays, formatShort, todayISO } from "@/lib/date"
 import { kcalFromMacros } from "@/lib/foods"
 import { useSpring } from "@/lib/spring"
@@ -50,6 +53,10 @@ export function ExtraFood({ date }: { date: ISODate }) {
   const [meal, setMeal] = React.useState<MealType>(() => mealForTime(new Date()))
   const [manual, setManual] = React.useState(false)
   const recent = React.useMemo(() => recentFoods(data.foodEntries, me.id, 8), [data.foodEntries, me.id])
+  // v89: uppskattat intag per måltid – PT:ns kostschema går före det egna, beräknade dagsmålet.
+  const goal = data.goalProfiles.find((g) => g.clientId === me.id)
+  const dayTargets = nutritionPlansFor(data, me.id).current?.targets ?? goal?.targets
+  const estimates = mealEstimates(dayTargets, goal?.goals)
 
   // Snabbvalet som just loggades visar en bock en kort stund.
   const [done, setDone] = React.useState<{ id: string; n: number } | null>(null)
@@ -113,7 +120,16 @@ export function ExtraFood({ date }: { date: ISODate }) {
 
   return (
     <div className="space-y-4" data-testid="quick-log" ref={rootRef}>
-      <MealTiles entries={entries} selected={meal} onQuickAdd={quickAdd} />
+      <MealTiles entries={entries} selected={meal} onQuickAdd={quickAdd} estimates={estimates} />
+      {estimates && dayTargets && (
+        <p className="-mt-2 text-xs leading-relaxed text-muted-foreground" data-testid="meal-estimate-note">
+          Uppskattat per måltid av ditt dagsmål på {dayTargets.kcal.toLocaleString("sv-SE")} kcal ({SPLIT_LABEL[mealSplitFor(goal?.goals).key]}). En riktlinje – flytta gärna
+          mellan måltiderna.{" "}
+          <Link href="/halsa-och-ansvar" className="font-medium text-foreground underline underline-offset-4">
+            Hälsa &amp; ansvar
+          </Link>
+        </p>
+      )}
       <div className="space-y-2">
         <h3 className="text-sm font-semibold">Logga mat</h3>
         {/* Måltiden – förvald efter klockan, ett tryck för att byta. */}

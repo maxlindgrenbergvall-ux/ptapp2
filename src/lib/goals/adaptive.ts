@@ -118,6 +118,7 @@ export function adaptiveProjection({ goal: g, weightLog, activities, activityDay
     activity: g.activity,
     goals: g.goals,
     weeklyChangeKg: g.weeklyChangeKg,
+    extraBurnKcal: g.extraBurnKcal,
     targetWeightKg: g.targetWeightKg,
   }
   const plan = computePlan(input)

@@ -42,8 +42,9 @@ export default function TodayPage() {
       <div>
         <p className="text-sm text-muted-foreground">{formatDay(today)}</p>
         {/* v35: hälsningen följer klockan – God morgon / Hej! / God kväll. */}
-        <h1 className="text-2xl font-bold tracking-tight" data-testid="home-greeting" data-daypart={part}>
-          {greeting(part, firstName(client.name))}
+        {/* v89: som i reklamfilmerna – stor, tät rubrik med namnet i lime. */}
+        <h1 className="text-[1.875rem] leading-tight font-extrabold tracking-[-0.035em]" data-testid="home-greeting" data-daypart={part}>
+          <LimeName text={greeting(part, firstName(client.name))} name={firstName(client.name)} />
         </h1>
       </div>
 
@@ -172,3 +173,16 @@ export default function TodayPage() {
   )
 }
 
+/** Hälsningen med namnet i lime (texten är oförändrad för skärmläsare och tester). */
+function LimeName({ text, name }: { text: string; name?: string | null }) {
+  const n = name?.trim()
+  const i = n ? text.indexOf(n) : -1
+  if (!n || i < 0) return <>{text}</>
+  return (
+    <>
+      {text.slice(0, i)}
+      <span className="text-primary">{n}</span>
+      {text.slice(i + n.length)}
+    </>
+  )
+}

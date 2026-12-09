@@ -96,7 +96,7 @@ export function EmailReview({ logs, leads, templates, onChange }: { logs: EmailL
         {pending.map((l, i) => {
           const lead = leads.find((x) => x.id === l.leadId)
           const template = templates.find((t) => t.id === l.templateId)
-          const footer = footerText({ unsubscribeUrl: "[personlig avregistreringslänk]", sourceUrl: lead?.sourceUrl ?? null, sender: BRAND.name, contactEmail: BRAND.contactEmail, kind: template?.kind })
+          const footer = footerText({ unsubscribeUrl: "[personlig avregistreringslänk]", sourceUrl: lead?.sourceUrl ?? null, sender: `${BRAND.legalName}, org.nr ${BRAND.orgNumber}`, contactEmail: BRAND.contactEmail, kind: template?.kind })
           const isEditing = editing?.id === l.id
           const due = new Date(l.scheduledAt) <= new Date()
           return (

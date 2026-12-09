@@ -43,7 +43,7 @@ const PT_SLIDES: Slide[] = [
   {
     id: "pt-pay",
     title: "Betalt utan krångel",
-    text: "Kort, Apple Pay och friskvårdskvitton – helt automatiskt.",
+    text: "Kortbetalning via Stripe och friskvårdskvitton – helt automatiskt.",
     visual: (a) => <PaymentVisual active={a} paid="Betald" receipt="Friskvårdskvitto" />,
   },
   {

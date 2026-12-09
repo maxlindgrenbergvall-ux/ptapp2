@@ -1,6 +1,6 @@
 // Enhetstest för mål- och kostberäkningarna (src/lib/goals/metabolism.ts).
 //   npx tsx --tsconfig tsconfig.json e2e/goals.unit.ts
-import { bmr, chartSeries, clampRate, computePlan, goalOverview, planMode, projectWeeks, tdee } from "@/lib/goals/metabolism"
+import { bmr, chartSeries, clampExtraBurn, clampRate, computePlan, goalOverview, planMode, projectWeeks, tdee } from "@/lib/goals/metabolism"
 
 let failed = 0
 const check = (cond: boolean, msg: string) => {
@@ -39,10 +39,21 @@ const kcalFromMacros = std.targets.protein * 4 + std.targets.carbs * 4 + std.tar
 check(near(kcalFromMacros, std.targets.kcal, 12), `makrona summerar till kalorimålet (${kcalFromMacros} ≈ ${std.targets.kcal})`)
 check(intense.warnings.some((w) => /1 %/.test(w)), "intensiv takt (> 1 % av vikten) ger en varning")
 
-// Energigolvet: en liten person med intensiv takt äter inte under BMR.
+// Energigolvet: standardtakt går aldrig under BMR.
+const smallStd = computePlan({ sex: "female", age: 30, heightCm: 158, weightKg: 55, activity: "sedentary", goals: ["weight_loss"], weeklyChangeKg: -0.5 })
+check(smallStd.floored && smallStd.targets.kcal >= smallStd.bmr - 10 && !smallStd.intense, `standard: golv vid BMR (${smallStd.targets.kcal} kcal ≥ ${smallStd.bmr})`)
+// v89: intensiv takt (> 0,5 kg/v) får gå under BMR – men aldrig under 1 200 kcal (kvinnor).
 const small = computePlan({ sex: "female", age: 30, heightCm: 158, weightKg: 55, activity: "sedentary", goals: ["weight_loss"], weeklyChangeKg: -1 })
-check(small.floored && small.targets.kcal >= small.bmr - 10 && small.targets.kcal >= 1200, `golv: ${small.targets.kcal} kcal ≥ BMR ${small.bmr} och 1 200`)
-check(small.effectiveWeeklyChangeKg > -1 && small.warnings.some((w) => /Takten blir/.test(w)), `faktisk takt visas (${small.effectiveWeeklyChangeKg} kg/v)`)
+check(small.intense && small.floored && small.targets.kcal === 1200 && small.belowBmr, `intensiv: golv 1 200 kcal under BMR ${small.bmr} (${small.targets.kcal})`)
+check(Math.abs(small.effectiveWeeklyChangeKg) > Math.abs(smallStd.effectiveWeeklyChangeKg), `intensiv ger snabbare faktisk takt (${small.effectiveWeeklyChangeKg} < ${smallStd.effectiveWeeklyChangeKg})`)
+check(small.warnings.some((w) => /Takten blir/.test(w)) && small.warnings.some((w) => /basala ämnesomsättning/.test(w)), "intensiv: varning för golvet och för intag under BMR")
+check(small.neededExtraBurnKcal > 0 && small.neededExtraBurnKcal % 50 === 0, `behövd extra rörelse visas (${small.neededExtraBurnKcal} kcal/dag)`)
+const moved = computePlan({ sex: "female", age: 30, heightCm: 158, weightKg: 55, activity: "sedentary", goals: ["weight_loss"], weeklyChangeKg: -1, extraBurnKcal: small.neededExtraBurnKcal })
+check(!moved.floored && near(moved.effectiveWeeklyChangeKg, -1, 0.03) && moved.tdee === small.tdee + small.neededExtraBurnKcal, `med +${small.neededExtraBurnKcal} kcal rörelse nås −1 kg/v (${moved.effectiveWeeklyChangeKg}, ${moved.targets.kcal} kcal)`)
+// Användarens fall: tidigare fastnade takten på ca −0,4 kg/v trots att reglaget gick till −1.
+const user = computePlan({ sex: "female", age: 28, heightCm: 165, weightKg: 68, activity: "light", goals: ["weight_loss"], weeklyChangeKg: -1 })
+check(user.effectiveWeeklyChangeKg <= -0.65, `intensiv utan extra rörelse: ${user.effectiveWeeklyChangeKg} kg/v (tidigare −0,48)`)
+check(clampExtraBurn(1234) === 1000 && clampExtraBurn(-5) === 0 && clampExtraBurn(undefined) === 0, "extra rörelse: 0–1 000 kcal")
 
 // Uthållighet: minst ~5 g kolhydrater per kg när energin räcker.
 const endur = computePlan({ ...man, activity: "very", goals: ["endurance"], weeklyChangeKg: 0 })

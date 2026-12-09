@@ -25,7 +25,7 @@ import { EASE } from "@/components/flow/motion"
 import { ReferralBanner } from "@/components/plus/referral-banner"
 import { Button } from "@/components/ui/button"
 import { BRAND } from "@/lib/brand"
-import { readStartRole, rememberStartRole, START_REMEMBERED_CLASS, type StartRole } from "@/lib/start-role"
+import { forgetStartPanel, readStartRole, readStartRoleToOpen, rememberStartRole, START_REMEMBERED_CLASS, type StartRole } from "@/lib/start-role"
 import { cn } from "@/lib/utils"
 
 type View = "choose" | StartRole
@@ -49,7 +49,7 @@ export function StartScreen({ children, footer }: { children?: React.ReactNode; 
   React.useEffect(() => {
     const fromUrl = fromParam(new URLSearchParams(window.location.search).get(PARAM))
     const remembered = readStartRole()
-    const start = fromUrl ?? remembered
+    const start = fromUrl ?? readStartRoleToOpen()
     // eslint-disable-next-line react-hooks/set-state-in-effect -- läser localStorage/adressen efter hydreringen
     setLast(remembered)
     if (start) {
@@ -61,6 +61,7 @@ export function StartScreen({ children, footer }: { children?: React.ReactNode; 
     const onPop = () => {
       const r = fromParam(new URLSearchParams(window.location.search).get(PARAM))
       pushed.current = false
+      if (!r) forgetStartPanel()
       setView(r ?? "choose")
     }
     window.addEventListener("popstate", onPop)
@@ -75,9 +76,14 @@ export function StartScreen({ children, footer }: { children?: React.ReactNode; 
     pushed.current = true
     navigator.vibrate?.(8)
   }
+  // v89: pilen visar valet direkt och glömmer att panelen ska öppnas av sig själv.
   const back = () => {
-    if (pushed.current) return window.history.back()
+    forgetStartPanel()
     setView("choose")
+    if (pushed.current) {
+      pushed.current = false
+      return window.history.back()
+    }
     window.history.replaceState({ ...window.history.state, startRole: null }, "", withParam(null))
   }
 

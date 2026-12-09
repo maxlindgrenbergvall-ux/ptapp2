@@ -63,7 +63,7 @@ export function PaymentVisual({ active, paid, receipt }: { active: boolean; paid
     <div className="relative w-full max-w-[17rem]">
       <div className={card}>
         <div className="flex items-center justify-between">
-          <span className="rounded-full bg-foreground px-2.5 py-1 text-[0.7rem] font-semibold text-background">Apple Pay</span>
+          <span className="rounded-full bg-foreground px-2.5 py-1 text-[0.7rem] font-semibold text-background">Stripe · Kort</span>
           <span className="h-2 w-10 rounded-full bg-muted" />
         </div>
         <p className="mt-5 text-3xl font-bold tracking-tight">

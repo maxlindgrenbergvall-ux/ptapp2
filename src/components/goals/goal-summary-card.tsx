@@ -26,6 +26,7 @@ export function GoalSummaryCard({ clientId, className }: { clientId: ID; classNa
     activity: g.activity,
     goals: g.goals,
     weeklyChangeKg: g.weeklyChangeKg,
+    extraBurnKcal: g.extraBurnKcal,
     targetWeightKg: g.targetWeightKg,
   })
   const t = g.targets

@@ -100,13 +100,13 @@ export function StatTile({
   icon?: React.ComponentType<{ className?: string }>
 }) {
   return (
-    <div className="rounded-2xl border border-border/70 bg-card p-4 shadow-card">
+    <div className="reel-card rounded-3xl border border-border/70 bg-card p-4 shadow-card">
       <div className="flex items-center justify-between text-sm text-muted-foreground">
         {label}
         {Icon && <Icon className="size-4" />}
       </div>
       {/* v51: siffror räknas mjukt upp när kortet visas. */}
-      <div className="mt-2 text-2xl font-bold tracking-tight tabular">{typeof value === "number" ? <AnimatedNumber value={value} /> : value}</div>
+      <div className="mt-2 text-3xl font-extrabold tracking-[-0.03em] tabular">{typeof value === "number" ? <AnimatedNumber value={value} /> : value}</div>
       {sub && <div className="mt-1 text-xs text-muted-foreground">{sub}</div>}
     </div>
   )
@@ -124,7 +124,7 @@ export function PageHeader({
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight text-balance sm:text-3xl">{title}</h1>
+        <h1 className="reel-title text-[1.75rem] leading-tight font-extrabold tracking-[-0.035em] text-balance sm:text-4xl">{title}</h1>
         {description && <p className="text-sm text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">{actions}</div>}

@@ -1,6 +1,6 @@
 import Link from "next/link"
 
-import { BRAND } from "@/lib/brand"
+import { BRAND, COMPANY_LINE } from "@/lib/brand"
 import { EXISTING_CLIENT_FEE_PERCENT, PLATFORM_FEE_PERCENT } from "@/lib/payments/fees"
 
 const H = ({ id, children }: { id?: string; children: React.ReactNode }) => (
@@ -16,7 +16,7 @@ export function PtAgreementContent() {
     <article className="space-y-3 text-sm leading-relaxed text-muted-foreground">
       <H>1. Parter och roller</H>
       <p>
-        Avtalet gäller mellan {BRAND.name} och dig som personlig tränare (PT). Du driver din verksamhet självständigt och är inte anställd av {BRAND.name}.
+        Avtalet gäller mellan {COMPANY_LINE} och dig som personlig tränare (PT). Du driver din verksamhet självständigt och är inte anställd av {BRAND.name}.
         Du ansvarar för din coachning, dina tjänster och att du har de utbildningar och försäkringar som krävs.
       </p>
 
