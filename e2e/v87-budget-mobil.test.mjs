@@ -94,6 +94,12 @@ const tabs = await p.locator("[data-testid=add-lead] [role=tab]").evaluateAll((e
 const overlap = tabs.some(([x, right], i) => tabs.some(([x2], j) => j !== i && tabs[j][1] > x && x2 < right && Math.abs(j - i) === 1 && Math.floor(i / 3) === Math.floor(j / 3)))
 check(!overlap && tabs.length === 5, "flikarna överlappar inte", tabs)
 
+await p.keyboard.press("Escape")
+// CRM:ets startsida (Statistik) visar också mätaren.
+await p.goto(`${base}/admin`)
+await p.waitForURL(/\/admin\/analytics/)
+check(await p.locator("[data-testid=budget]").isVisible({ timeout: 10_000 }).catch(() => false) || (await p.waitForSelector("[data-testid=budget]", { timeout: 10_000 }).then(() => true, () => false)), "mätaren syns på startsidan Statistik")
+
 check(errors.length === 0, "inga konsolfel", errors)
 await browser.close()
 console.log(process.exitCode ? "\nV87 E2E MISSLYCKADES" : "\nV87 E2E GODKÄND")

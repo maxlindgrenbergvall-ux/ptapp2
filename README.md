@@ -587,7 +587,7 @@ Varukorgen och köpdialogen visar *Serviceavgift (5 %)* eller *Serviceavgift (10
 
 ## Nytt i v87: budgetmätare för 2027 och CRM:et i telefonen
 
-- **Budgetmätaren** (under nyckeltalen i CRM:et): staplar för innevarande månad – intäkter mot månadens mål (med ett streck för var vi bör vara i dag) och kostnader mot månadens tak – plus resultatet hittills i år mot planen. Grönt = i fas, gult = nära, rött = efter/över.
+- **Budgetmätaren** (högst upp på Statistik – CRM:ets startsida – och under nyckeltalen på Leads): staplar för innevarande månad – intäkter mot månadens mål (med ett streck för var vi bör vara i dag) och kostnader mot månadens tak – plus resultatet hittills i år mot planen. Grönt = i fas, gult = nära, rött = efter/över.
 - **Planen** (`src/lib/crm/budget.ts`): mål 370 000 kr exkl. moms längs en S-kurva (700 kr i januari → 73 400 kr i december). Bolaget har bara aktiekapitalet (25 000 kr), så budgeten är självfinansierande: kostnadstak per månad = 2 500 kr i grundkostnader + 70 % av månadens intäktsmål (inga löner), 289 100 kr på året. Största underskottet är 5 800 kr (april); planerat resultat +80 900 kr.
 - **Eget kapital** (tredje stapeln): aktiekapitalet + resultatet hittills. Strecket vid 12 500 kr är gränsen för kontrollbalansräkning (hälften av aktiekapitalet, ABL 25 kap.) – gult under 18 750 kr, rött under gränsen.
 - **Kostnader** loggas under *Plan & kostnader* (belopp exkl. moms, kategori, datum, notering). Intäkterna hämtas automatiskt ur `revenue_events` (Coaviras del exkl. moms, utan återbetalningar och sandlåda).

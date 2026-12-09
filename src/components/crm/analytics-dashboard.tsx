@@ -33,6 +33,7 @@ import {
   YAxis,
 } from "recharts"
 
+import { BudgetMeter } from "@/components/crm/budget-meter"
 import { demoAnalytics } from "@/lib/analytics/demo"
 import {
   cumulativeSeries,
@@ -150,6 +151,9 @@ export function AnalyticsDashboard() {
           </button>
         </div>
       </header>
+
+      {/* v87: budgeten syns också här – Statistik är CRM:ets startsida. */}
+      <BudgetMeter />
 
       {error && (
         <p role="alert" className="rounded-xl border border-[#f87171]/40 bg-[#f87171]/10 p-3 text-sm text-[#f87171]">
