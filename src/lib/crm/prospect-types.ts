@@ -17,6 +17,11 @@ export interface ProspectConfig {
   maxProfiles: number
 }
 
+/**
+ * Standardlistan i Prospektera (v90): högst 30 (API:ets gräns). Jobbet går
+ * igenom dem i ordning och stannar vid målet eller kostnadstaket, så de
+ * träffsäkraste (svenska PT-taggar och orter) ligger först.
+ */
 export const DEFAULT_HASHTAGS = [
   "personligtränare",
   "personligtranare",
@@ -24,10 +29,28 @@ export const DEFAULT_HASHTAGS = [
   "ptgöteborg",
   "ptmalmö",
   "ptuppsala",
+  "ptlinköping",
+  "ptörebro",
+  "ptvästerås",
+  "ptumeå",
+  "pthelsingborg",
+  "ptjönköping",
+  "ptnorrköping",
+  "ptlund",
+  "personligtränarestockholm",
+  "personligtränaregöteborg",
+  "personligtränaremalmö",
+  "ptsverige",
+  "personaltrainerstockholm",
+  "certifieradpt",
   "onlinecoach",
   "onlinept",
+  "onlinecoachingsverige",
   "kostcoach",
+  "kostrådgivare",
   "träningscoach",
+  "hälsocoach",
+  "hyroxsverige",
   "styrketräning",
   "ptlivet",
 ]
