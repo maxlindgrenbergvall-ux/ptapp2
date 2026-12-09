@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { BUDGET_YEAR, budgetPlan, budgetView, CASH_NEED, COST_CAP, COST_CATEGORIES, COST_CATEGORY_HINT, FIXED_MONTHLY, COST_CATEGORY_LABEL, kr, ratio, REVENUE_TARGET, type BudgetData, type Cost, type CostCategory, type Level } from "@/lib/crm/budget"
+import { BUDGET_YEAR, budgetPlan, budgetView, EQUITY_FLOOR, MAX_DEFICIT, SHARE_CAPITAL, VARIABLE_SHARE, COST_CAP, COST_CATEGORIES, COST_CATEGORY_HINT, FIXED_MONTHLY, COST_CATEGORY_LABEL, kr, ratio, REVENUE_TARGET, type BudgetData, type Cost, type CostCategory, type Level } from "@/lib/crm/budget"
 import { cn } from "@/lib/utils"
 
 /**
@@ -69,15 +69,25 @@ export function BudgetMeter() {
         </Button>
       </header>
 
-      <div className="mt-3 grid gap-3 sm:grid-cols-2 sm:gap-6">
+      <div className="mt-3 grid gap-3 sm:grid-cols-3 sm:gap-6">
         <Bar label="Intäkter" value={v.revenue} of={v.revenueTarget} level={v.revenueLevel} marker={v.phase === "during" ? v.revenuePace : undefined} suffix="mål" testId="budget-revenue" />
         <Bar label="Kostnader" value={v.costs} of={v.costCap} level={v.costLevel} suffix="tak" testId="budget-costs" />
+        <Bar
+          label="Eget kapital"
+          value={v.equity}
+          of={Math.max(SHARE_CAPITAL, v.equity)}
+          level={v.equityLevel}
+          marker={EQUITY_FLOOR}
+          markerTitle={`Under ${kr(EQUITY_FLOOR)} måste en kontrollbalansräkning upprättas`}
+          detail={<>gräns {kr(EQUITY_FLOOR)}</>}
+          testId="budget-equity"
+        />
       </div>
 
       <p className="mt-3 text-xs text-muted-foreground" data-testid="budget-summary">
         {v.phase === "before" ? (
           <>
-            Året startar 1 januari. Mål {kr(REVENUE_TARGET)}, kostnader högst {kr(COST_CAP)}.
+            Året startar 1 januari. Mål {kr(REVENUE_TARGET)}, kostnader högst {kr(COST_CAP)} – betalas av intäkterna, aktiekapitalet är bufferten.
           </>
         ) : (
           <>
@@ -104,18 +114,18 @@ const signed = (n: number) => (n > 0 ? `+${kr(n)}` : n < 0 ? `−${kr(-n)}` : kr
 
 const LEVEL_BAR: Record<Level, string> = { good: "bg-primary", warn: "bg-warning", bad: "bg-destructive" }
 
-function Bar({ label, value, of, level, marker, suffix, testId }: { label: string; value: number; of: number; level: Level; marker?: number; suffix: string; testId: string }) {
+function Bar({ label, value, of, level, marker, markerTitle, suffix, detail, testId }: { label: string; value: number; of: number; level: Level; marker?: number; markerTitle?: string; suffix?: string; detail?: React.ReactNode; testId: string }) {
   return (
     <div data-testid={testId} data-level={level}>
       <p className="flex items-baseline justify-between gap-2 text-xs">
         <span className="font-medium">{label}</span>
         <span className="truncate text-muted-foreground tabular">
-          <span className="font-semibold text-foreground">{kr(value)}</span> av {kr(of)} {suffix}
+          <span className="font-semibold text-foreground">{kr(value)}</span> {detail ?? <>av {kr(of)} {suffix}</>}
         </span>
       </p>
       <span className="relative mt-1.5 block h-2 overflow-hidden rounded-full bg-muted" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={of} aria-valuenow={value}>
         <span className={cn("block h-full origin-left rounded-full transition-transform duration-700 ease-[var(--ease-out-soft)]", LEVEL_BAR[level])} style={{ transform: `scaleX(${ratio(value, of)})` }} />
-        {marker !== undefined && marker > 0 && <span className="absolute inset-y-0 w-0.5 bg-foreground/60" style={{ left: `${ratio(marker, of) * 100}%` }} title={`Där du bör vara i dag: ${kr(marker)}`} />}
+        {marker !== undefined && marker > 0 && <span className="absolute inset-y-0 w-0.5 bg-foreground/60" style={{ left: `${ratio(marker, of) * 100}%` }} title={markerTitle ?? `Där du bör vara i dag: ${kr(marker)}`} />}
       </span>
     </div>
   )
@@ -150,7 +160,7 @@ function BudgetDialog({ open, onOpenChange, costs, onAdded, onDeleted }: { open:
         <DialogHeader>
           <DialogTitle>Budget {BUDGET_YEAR}</DialogTitle>
           <DialogDescription>
-            Mål {kr(REVENUE_TARGET)} i intäkter exkl. moms. Kostnaderna får vara högst {kr(COST_CAP)}, och taket växer med intäkterna.
+            Mål {kr(REVENUE_TARGET)} i intäkter exkl. moms. Bolaget har bara aktiekapitalet ({kr(SHARE_CAPITAL)}), så kostnaderna betalas av intäkterna: högst {kr(COST_CAP)} på året, och taket växer med intäkterna.
           </DialogDescription>
         </DialogHeader>
         <Tabs defaultValue="plan">
@@ -189,9 +199,10 @@ function BudgetDialog({ open, onOpenChange, costs, onAdded, onDeleted }: { open:
               </tbody>
             </table>
             <ul className="space-y-1.5 rounded-xl bg-muted/50 p-3 text-xs leading-relaxed text-muted-foreground">
-              <li>Kostnadstaket per månad = grundkostnader {kr(FIXED_MONTHLY)} + cirka 41 % av månadens intäktsmål till marknadsföring och sälj.</li>
-              <li>Våren går med underskott. Följs planen behövs som mest {kr(CASH_NEED)} i kassan (i juni), sedan bär intäkterna kostnaderna.</li>
-              <li>Ligger intäkterna efter målet: håll kostnaderna under taket och skjut marknadsföring framåt.</li>
+              <li>Kostnadstaket per månad = grundkostnader {kr(FIXED_MONTHLY)} + {Math.round(VARIABLE_SHARE * 100)} % av månadens intäktsmål till marknadsföring och sälj. Inga löner.</li>
+              <li>Följs planen är underskottet som störst {kr(MAX_DEFICIT)} (april). Det egna kapitalet håller sig då över {kr(SHARE_CAPITAL - MAX_DEFICIT)}.</li>
+              <li>Under {kr(EQUITY_FLOOR)} i eget kapital (hälften av aktiekapitalet) måste styrelsen upprätta en kontrollbalansräkning. Stapeln Eget kapital blir gul på väg dit och röd under gränsen.</li>
+              <li>Ligger intäkterna efter målet: spendera efter de faktiska intäkterna, inte efter taket – skjut marknadsföringen framåt.</li>
             </ul>
           </TabsContent>
 

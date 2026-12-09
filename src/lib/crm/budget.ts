@@ -4,11 +4,14 @@
  * Mål: 370 000 kr i intäkter exkl. moms under 2027. Intäkterna växer längs en
  * S-kurva (långsam start, snabbast under hösten) – samma kurva som prognosen.
  *
- * Kostnadstak: 333 000 kr (90 % av målet → minst 37 000 kr kvar om målet nås).
- * Taket per månad = grundkostnader 15 000 kr + 41 % av månadens intäktsmål,
- * så att marknadsföring och sälj växer i takt med intäkterna ("i mån av
- * kapital") i stället för att bränna lika mycket varje månad. Det sänker
- * kassabehovet från ~121 000 kr (jämn kostnad) till ~63 000 kr.
+ * Bolaget har bara aktiekapitalet (25 000 kr) – inget lån, ingen extern
+ * finansiering, inga löneuttag. Budgeten är därför självfinansierande:
+ * kostnadstaket per månad = grundkostnader 2 500 kr + 70 % av månadens
+ * intäktsmål. Marknadsföring och sälj betalas alltså av intäkterna. Följs planen
+ * är det största underskottet 5 800 kr (april), så det egna kapitalet håller
+ * sig över 19 000 kr – med marginal till gränsen för kontrollbalansräkning
+ * (hälften av aktiekapitalet, 12 500 kr, ABL 25 kap.). Året: kostnader högst
+ * 289 100 kr, resultat +80 900 kr som stannar i bolaget.
  *
  * Intäkter = Coaviras del exkl. moms ur revenue_events (serviceavgifter, Plus,
  * Boost; efter Apples/Googles avgift). Kostnader = det som loggas i crm_costs
@@ -17,16 +20,22 @@
 
 export const BUDGET_YEAR = 2027
 export const REVENUE_TARGET = 370_000
-export const COST_CAP = 333_000
-/** Fasta grundkostnader per månad (verktyg, drift, redovisning, försäkring …). */
-export const FIXED_MONTHLY = 15_000
+export const COST_CAP = 289_100
+/** Fasta grundkostnader per månad (drift, verktyg, Apple/Google-konton, bokföring, bank). Inga löner. */
+export const FIXED_MONTHLY = 2_500
+/** Andel av månadens intäktsmål som får gå till marknadsföring, sälj och övrigt. */
+export const VARIABLE_SHARE = 0.7
+/** Registrerat aktiekapital – bolagets enda kapital vid årets start. */
+export const SHARE_CAPITAL = 25_000
+/** Under hälften av aktiekapitalet ska en kontrollbalansräkning upprättas (ABL 25 kap. 13 §). */
+export const EQUITY_FLOOR = SHARE_CAPITAL / 2
 
 /** Intäktsmål per månad (jan–dec), summa 370 000 kr. */
 export const REVENUE_TARGETS = [700, 1_900, 4_000, 7_300, 12_300, 19_700, 29_300, 40_400, 51_500, 61_100, 68_400, 73_400] as const
-/** Kostnadstak per månad (jan–dec), summa 333 000 kr. */
-export const COST_CAPS = [15_300, 15_800, 16_700, 18_000, 20_100, 23_100, 27_100, 31_700, 36_300, 40_300, 43_300, 45_300] as const
-/** Största underskottet under året om taket följs och målet nås (juni). */
-export const CASH_NEED = 63_100
+/** Kostnadstak per månad (jan–dec) = 2 500 + 70 % av målet, avrundat till hundratal. Summa 289 100 kr. */
+export const COST_CAPS = [3_000, 3_800, 5_300, 7_600, 11_100, 16_300, 23_000, 30_800, 38_600, 45_300, 50_400, 53_900] as const
+/** Största underskottet under året om taket följs och målet nås (april). */
+export const MAX_DEFICIT = 5_800
 
 export const COST_CATEGORIES = ["fixed", "marketing", "sales", "other"] as const
 export type CostCategory = (typeof COST_CATEGORIES)[number]
@@ -77,6 +86,9 @@ export type BudgetView = {
   costCap: number
   costLevel: Level
   ytd: { revenue: number; target: number; costs: number; cap: number; result: number; planResult: number }
+  /** Eget kapital = aktiekapitalet + resultatet hittills i år (inkl. innevarande månad). */
+  equity: number
+  equityLevel: Level
 }
 
 /** Det mätaren visar: innevarande månad 2027 (före året: januari, efter: december). */
@@ -100,6 +112,8 @@ export function budgetView(months: BudgetMonth[], now: Date, year = BUDGET_YEAR)
   const costsYtd = sum(months.filter(upto(done)).map((x) => x.costs))
   const target = sum(REVENUE_TARGETS.slice(0, done))
   const cap = sum(COST_CAPS.slice(0, done))
+  // Före året: kostnader som redan loggats för januari dras också av kapitalet.
+  const equity = Math.round(SHARE_CAPITAL + revenueYtd - costsYtd + (phase === "before" ? cur.revenue - cur.costs : 0))
   return {
     phase,
     month,
@@ -112,6 +126,9 @@ export function budgetView(months: BudgetMonth[], now: Date, year = BUDGET_YEAR)
     costCap,
     costLevel,
     ytd: { revenue: Math.round(revenueYtd), target, costs: Math.round(costsYtd), cap, result: Math.round(revenueYtd - costsYtd), planResult: target - cap },
+    equity,
+    // Rött under gränsen för kontrollbalansräkning, gult på väg dit (under 3/4 av aktiekapitalet).
+    equityLevel: equity < EQUITY_FLOOR ? "bad" : equity < SHARE_CAPITAL * 0.75 ? "warn" : "good",
   }
 }
 
@@ -124,8 +141,8 @@ export function budgetPlan() {
   })
 }
 
-/** "12 300 kr" (mellanslag som tusentalsavgränsare, inga decimaler). */
-export const kr = (n: number) => `${Math.round(n).toLocaleString("sv-SE").replace(/ /g, " ")} kr`
+/** "12 300 kr" med hårda mellanslag, så att beloppet aldrig bryts över två rader. */
+export const kr = (n: number) => `${Math.round(n).toLocaleString("sv-SE").replace(/\s/g, "\u00a0")}\u00a0kr`
 
 /** Andel 0–1 för en mätare (klämd). */
 export const ratio = (value: number, of: number) => (of > 0 ? Math.max(0, Math.min(1, value / of)) : 0)

@@ -574,8 +574,8 @@ function seed(): DemoState {
   ]
   const activities: Activity[] = [{ id: randomUUID(), leadId: leads[3].id, kind: "email_reply", body: "Vill se en demo efter jul", occurredAt: ago(5) }]
   const costs: Cost[] = [
-    { id: randomUUID(), spentOn: "2027-01-02", category: "fixed", amountSek: 6_400, note: "Verktyg och drift", createdAt: ago(1) },
-    { id: randomUUID(), spentOn: "2027-01-03", category: "marketing", amountSek: 2_500, note: "Instagramkampanj", createdAt: ago(1) },
+    { id: randomUUID(), spentOn: "2027-01-02", category: "fixed", amountSek: 1_900, note: "Verktyg och drift", createdAt: ago(1) },
+    { id: randomUUID(), spentOn: "2027-01-03", category: "marketing", amountSek: 600, note: "Instagramkampanj", createdAt: ago(1) },
   ]
   return { leads, notes, templates, logs, activities, suppressed: new Map(), jobs: [], costs }
 }

@@ -587,8 +587,9 @@ Varukorgen och köpdialogen visar *Serviceavgift (5 %)* eller *Serviceavgift (10
 
 ## Nytt i v87: budgetmätare för 2027 och CRM:et i telefonen
 
-- **Budgetmätaren** (under nyckeltalen i CRM:et): två staplar för innevarande månad – intäkter mot månadens mål (med ett streck för var vi bör vara i dag) och kostnader mot månadens tak – plus resultatet hittills i år mot planen. Grönt = i fas, gult = nära, rött = efter/över.
-- **Planen** (`src/lib/crm/budget.ts`): mål 370 000 kr exkl. moms längs en S-kurva (700 kr i januari → 73 400 kr i december). Kostnadstak 333 000 kr (90 %), per månad 15 000 kr i grundkostnader + ~41 % av månadens mål, så att marknadsföring och sälj växer med intäkterna. Kassabehov som mest 63 100 kr (juni); planerat resultat +37 000 kr.
+- **Budgetmätaren** (under nyckeltalen i CRM:et): staplar för innevarande månad – intäkter mot månadens mål (med ett streck för var vi bör vara i dag) och kostnader mot månadens tak – plus resultatet hittills i år mot planen. Grönt = i fas, gult = nära, rött = efter/över.
+- **Planen** (`src/lib/crm/budget.ts`): mål 370 000 kr exkl. moms längs en S-kurva (700 kr i januari → 73 400 kr i december). Bolaget har bara aktiekapitalet (25 000 kr), så budgeten är självfinansierande: kostnadstak per månad = 2 500 kr i grundkostnader + 70 % av månadens intäktsmål (inga löner), 289 100 kr på året. Största underskottet är 5 800 kr (april); planerat resultat +80 900 kr.
+- **Eget kapital** (tredje stapeln): aktiekapitalet + resultatet hittills. Strecket vid 12 500 kr är gränsen för kontrollbalansräkning (hälften av aktiekapitalet, ABL 25 kap.) – gult under 18 750 kr, rött under gränsen.
 - **Kostnader** loggas under *Plan & kostnader* (belopp exkl. moms, kategori, datum, notering). Intäkterna hämtas automatiskt ur `revenue_events` (Coaviras del exkl. moms, utan återbetalningar och sandlåda).
 - **Telefonvyn:** inget sticker ut i sidled, leads visas som kort i stället för en bred tabell, *Lägg till leads* har fälten i en kolumn och flikarna i två rader (de låg tidigare ovanpå varandra), filtren delar på en rad, vyknapparna fyller bredden och segmenten scrollar i sidled. Datorvyn är oförändrad.
 
