@@ -8,6 +8,8 @@
  * tas bort med "Inte du? Byt konto" eller när kontot raderas. Den är en vanlig
  * cookie (inte httpOnly) som läses i webbläsaren – sidorna förblir statiska.
  */
+import { rememberStartRole } from "@/lib/start-role"
+
 export const KNOWN_COOKIE = "coavira_known"
 const MAX_AGE = 400 * 24 * 60 * 60
 
@@ -46,6 +48,8 @@ export function rememberAccount(account: KnownAccount) {
   const value = encodeURIComponent(JSON.stringify({ ...account, name: account.name.split(" ")[0] ?? "" }))
   const secure = window.location.protocol === "https:" ? "; Secure" : ""
   document.cookie = `${KNOWN_COOKIE}=${value}; Path=/; Max-Age=${MAX_AGE}; SameSite=Lax${secure}`
+  // v88: Kom igång öppnar rätt panel (PT eller klient) även efter "Byt konto".
+  rememberStartRole(account.role === "trainer" ? "pt" : "client")
   window.dispatchEvent(new Event("coavira:known-account"))
 }
 

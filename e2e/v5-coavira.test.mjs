@@ -274,8 +274,11 @@ check(!(await p.evaluate(() => JSON.stringify(JSON.parse(localStorage["coavira:d
 // ------------------------------- 7c. startsidan: inloggning/registrering (v6) ---
 const fresh = watch(await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage())
 await fresh.goto(base + "/kom-igang")
-check(await fresh.locator("text=Fortsätt med Apple").isVisible() && await fresh.locator("text=Fortsätt med Google").isVisible(), "startsidan har Apple och Google")
-check((await fresh.locator("text=Jag är PT").count()) === 0, "startsidan har inget PT/klient-val")
+// v88: två val – "Jag tränar" och "Jag är PT".
+check(await fresh.locator("[data-testid=start-role-client]").isVisible() && await fresh.locator("[data-testid=start-role-pt]").isVisible(), "startsidan har två val: Jag tränar och Jag är PT")
+await fresh.click("[data-testid=start-role-client]")
+await fresh.waitForSelector("[data-testid=start-panel-client]")
+check(await fresh.locator("text=Fortsätt med Apple").isVisible() && await fresh.locator("text=Fortsätt med Google").isVisible(), "Jag tränar: Apple och Google")
 await fresh.click("text=Registrera dig")
 await fresh.fill("#email", "demo@test.se"); await fresh.fill("#phone", "0701234567"); await fresh.fill("#password", "hemligt123")
 await fresh.click("#signup-consent") // v20: obligatorisk bockruta för villkor och hälsouppgifter
@@ -288,8 +291,13 @@ await fresh.click('button[type=submit]')
 await fresh.waitForURL(base + "/klient/intro")
 ok("demo: registrering → välkomststeget → intro-flödet")
 await fresh.goto(base + "/kom-igang")
-// v80: Kom igång har en enda diskret PT-länk – vidare till PT-introt och dess "Logga in".
-await fresh.click("footer >> text=Är du PT?")
+// v88: enheten minns senaste valet (klient) – tillbaka till valen och vidare som PT.
+await fresh.waitForSelector("[data-testid=start-panel-client]")
+await fresh.click("[data-testid=start-back]")
+await fresh.click("[data-testid=start-role-pt]")
+await fresh.waitForSelector("[data-testid=start-panel-pt]")
+check(await fresh.locator("#start-pt-email").isVisible() && (await fresh.locator("text=/Fortsätt med/ >> visible=true").count()) === 0, "Jag är PT: inloggningen direkt, utan Apple/Google")
+await fresh.click("[data-testid=start-pt-create]")
 await fresh.waitForURL(base + "/bli-pt")
 await fresh.click("[data-testid=pt-intro] a[href='/logga-in/pt']")
 await fresh.waitForURL(base + "/logga-in/pt")

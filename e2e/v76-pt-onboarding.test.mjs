@@ -31,7 +31,11 @@ const settled = () => p.waitForSelector("[data-testid=boot-splash]", { state: "d
 
 // ------------------------------------------------------ steg 0: karusellen ---
 await p.goto(base + "/kom-igang")
+// v88: länken ligger bakom valet "Jag är PT".
+await p.locator("[data-testid=start-role-pt]").click()
+await p.locator("[data-testid=start-pt-create]").waitFor()
 check((await p.locator("a[href='/bli-pt']").count()) >= 1, "Kom igång länkar till \"Bli PT på Coavira\"")
+await p.goto(base + "/kom-igang?som=klient")
 // v79: klienternas startsida – samma animerade kort som ett bildspel som byter själv.
 await p.locator("[data-testid=start-slideshow]").waitFor()
 check((await p.locator("[data-testid=start-slide]").count()) === 3, "Kom igång: tre animerade kort")

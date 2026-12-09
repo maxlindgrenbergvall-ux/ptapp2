@@ -585,6 +585,16 @@ Varukorgen och köpdialogen visar *Serviceavgift (5 %)* eller *Serviceavgift (10
 - **Kontroll före inloggning:** appen kontrollerar igen innan webbläsaren öppnas, och visar annars ett vänligt fel med hänvisning till e-post och lösenord.
 - **Ingen uppkoppling:** går inställningarna inte att läsa visas båda knapparna som förut.
 
+## Nytt i v88: två knappar på startsidan – "Jag tränar" och "Jag är PT"
+
+- **Startsidan** (`/kom-igang`) har två tydliga val under bildspelet: *Jag tränar* (lime) och *Jag är PT*. Knappen glider upp till en rollbricka i sidhuvudet, och panelen för den valda rollen tonar in. Bakåtpilen (eller telefonens bakåt-gest) tar en tillbaka till valet.
+- **Jag tränar:** Apple, Google och e-post, värvningsbannern och "Har du redan ett konto? Logga in" – samma som tidigare, ett steg närmare.
+- **Jag är PT:** rubriken "Välkommen, coach." och inloggningen (e-post + lösenord) direkt på startsidan, utan omvägen via `/pt/logga-in`. Under den finns *Skapa PT-konto* → `/bli-pt`.
+- **Appen minns rollen** (`localStorage` `coavira:start-role`, och rollen på kontot vid inloggning). Nästa besök öppnar rätt panel direkt utan blink; knappen man valde sist får brickan "Senast". Länkar kan peka direkt på en roll: `/kom-igang?som=pt` eller `?som=klient`.
+- *Välkommen tillbaka* visar en PT-bricka när det sparade kontot är en PT. Animationerna respekterar "Minska rörelse", och allt får plats utan scroll på iPhone SE.
+
+**Migration:** ingen · **Tester:** `e2e/v88-start-roller.test.mjs` (plus uppdaterade `v5-coavira`, `supabase-mode`, `v76-pt-onboarding`)
+
 ## Nytt i v87: budgetmätare för 2027 och CRM:et i telefonen
 
 - **Budgetmätaren** (högst upp på Statistik, CRM:ets startsida): staplar för innevarande månad – intäkter mot månadens mål (med ett streck för var vi bör vara i dag) och kostnader mot månadens tak – plus resultatet hittills i år mot planen. Grönt = i fas, gult = nära, rött = efter/över.

@@ -9,7 +9,7 @@ import * as React from "react"
 
 import { EASE } from "@/components/flow/motion"
 import { Slideshow, type Slide } from "@/components/flow/slideshow"
-import { ChatVisual, ProgressVisual, ScheduleVisual } from "@/components/flow/visuals"
+import { ChatVisual, MarginVisual, PaymentVisual, ProgressVisual, ScheduleVisual } from "@/components/flow/visuals"
 
 const SLIDES: Slide[] = [
   {
@@ -32,7 +32,29 @@ const SLIDES: Slide[] = [
   },
 ]
 
-export function StartSlideshow() {
+/** v88: PT-panelen visar PT:ns vardag i stället (samma kort som PT-introt). */
+const PT_SLIDES: Slide[] = [
+  {
+    id: "pt-schedule",
+    title: "Fyll ditt schema",
+    text: "Bli synlig för nya klienter och håll pass och kost på ett ställe.",
+    visual: (a) => <ScheduleVisual active={a} badge="Ny bokning" />,
+  },
+  {
+    id: "pt-pay",
+    title: "Betalt utan krångel",
+    text: "Kort, Apple Pay och friskvårdskvitton – helt automatiskt.",
+    visual: (a) => <PaymentVisual active={a} paid="Betald" receipt="Friskvårdskvitto" />,
+  },
+  {
+    id: "pt-margin",
+    title: "Full koll på marginalen",
+    text: "Bygg egna coaching- och friskvårdspaket på en minut.",
+    visual: (a) => <MarginVisual active={a} label="Du får" />,
+  },
+]
+
+export function StartSlideshow({ audience = "client", compact = false }: { audience?: "client" | "pt"; compact?: boolean }) {
   const [index, setIndex] = React.useState(0)
   return (
     <div className="relative" data-testid="start-slideshow">
@@ -43,15 +65,19 @@ export function StartSlideshow() {
         transition={{ duration: 0.9, ease: EASE }}
       />
       <Slideshow
-        slides={SLIDES}
+        slides={audience === "pt" ? PT_SLIDES : SLIDES}
         ariaLabel="Det här är Coavira"
         slideLabel={(n, total) => `Kort ${n} av ${total}`}
         titleAs="h2"
         // Korta skärmar (t.ex. iPhone SE): lägre bildyta och lite mindre kort, så att knapparna ryms.
-        visualClassName="h-60 [@media(max-height:720px)]:h-44 [@media(max-height:720px)]:[&>*]:scale-[0.78]"
-        titleClassName="text-2xl leading-tight"
-        textClassName="text-[0.95rem]"
-        testIdPrefix="start"
+        visualClassName={
+          compact
+            ? "h-44 [&>*]:scale-[0.86] [@media(max-height:720px)]:h-32 [@media(max-height:720px)]:[&>*]:scale-[0.66]"
+            : "h-60 [@media(max-height:720px)]:h-36 [@media(max-height:720px)]:[&>*]:scale-[0.7]"
+        }
+        titleClassName={compact ? "text-xl leading-tight" : "text-2xl leading-tight [@media(max-height:720px)]:text-xl"}
+        textClassName={compact ? "text-sm" : "text-[0.95rem] [@media(max-height:720px)]:text-sm"}
+        testIdPrefix={audience === "pt" ? "start-pt" : "start"}
         onIndexChange={setIndex}
       />
     </div>

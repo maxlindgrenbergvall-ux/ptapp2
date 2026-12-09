@@ -196,10 +196,10 @@ q.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`))
 await q.goto(`${base}/`)
 check(await q.locator("main [data-store=ios]").first().isVisible(), "landningssidan leder till App Store/Google Play, inte till webbinloggning")
 await q.goto(`${base}/kom-igang`)
+await q.click("[data-testid=start-role-client]") // v88: två val först
 for (const label of ["Fortsätt med Apple", "Fortsätt med Google", "Registrera dig", "Logga in"]) {
   check(await q.locator(`text=${label}`).first().isVisible(), `startsidan har "${label}"`)
 }
-check((await q.locator("text=Jag är PT").count()) === 0, "startsidan har inget PT/klient-val")
 await q.screenshot({ path: `${out}/sb-start.png` })
 
 // OAuth: webbläsaren skickas till Supabase /authorize med rätt leverantör och retur-URL.

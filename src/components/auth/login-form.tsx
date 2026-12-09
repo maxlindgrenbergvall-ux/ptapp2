@@ -76,7 +76,23 @@ function LoginFormInner({ known, start }: { known: KnownAccount | null; start: b
     <>
     <AuthCard
       title={known ? (known.name ? `Välkommen tillbaka, ${known.name}` : "Välkommen tillbaka") : "Logga in"}
-      description={known ? known.email : "Välkommen tillbaka."}
+      description={
+        known ? (
+          known.role === "trainer" ? (
+            // v88: PT-konton märks, så att det syns direkt vilket konto det gäller.
+            <span className="flex items-center gap-2">
+              <span className="rounded-full border border-primary/40 bg-primary/10 px-2 py-px text-[11px] font-semibold tracking-wide text-primary uppercase" data-testid="welcome-back-pt">
+                PT
+              </span>
+              {known.email}
+            </span>
+          ) : (
+            known.email
+          )
+        ) : (
+          "Välkommen tillbaka."
+        )
+      }
       back={start ? undefined : START_PATH}
       footer={
         known ? (

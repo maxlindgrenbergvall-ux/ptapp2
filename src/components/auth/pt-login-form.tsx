@@ -23,6 +23,34 @@ import { START_PATH } from "@/lib/site"
  * PT-konto loggas ut direkt med en förklaring.
  */
 export function PtLoginForm() {
+  return (
+    <AuthCard
+      title="PT-inloggning"
+      description="Logga in med din e-post och ditt lösenord."
+      back="/bli-pt"
+      footer={
+        <>
+          Ny som PT?{" "}
+          <Link href="/bli-pt" className="font-medium text-foreground underline underline-offset-4" data-testid="pt-create-account-link">
+            Skapa PT-konto
+          </Link>
+          <span className="mx-2 text-muted-foreground/50">·</span>
+          <Link href={START_PATH} className="underline-offset-4 hover:underline">
+            Klientinloggning
+          </Link>
+        </>
+      }
+    >
+      <PtLoginFields />
+    </AuthCard>
+  )
+}
+
+/**
+ * Själva PT-formuläret – på PT-inloggningen och (v88) direkt i PT-panelen på
+ * Kom igång. idPrefix håller fält-id:n unika om båda skulle finnas på en sida.
+ */
+export function PtLoginFields({ idPrefix = "", autoFocus = false }: { idPrefix?: string; autoFocus?: boolean }) {
   const router = useRouter()
   const params = useSearchParams()
   const [email, setEmail] = React.useState("")
@@ -61,43 +89,25 @@ export function PtLoginForm() {
   }
 
   return (
-    <>
-    <AuthCard
-      title="PT-inloggning"
-      description="Logga in med din e-post och ditt lösenord."
-      back="/bli-pt"
-      footer={
-        <>
-          Ny som PT?{" "}
-          <Link href="/bli-pt" className="font-medium text-foreground underline underline-offset-4" data-testid="pt-create-account-link">
-            Skapa PT-konto
-          </Link>
-          <span className="mx-2 text-muted-foreground/50">·</span>
-          <Link href={START_PATH} className="underline-offset-4 hover:underline">
-            Klientinloggning
-          </Link>
-        </>
-      }
-    >
       <form onSubmit={submit} className="space-y-4">
         <FormError message={error} />
         {!isSupabaseEnabled && <p className="rounded-xl bg-muted/50 px-4 py-3 text-xs text-muted-foreground">Demoläge: du loggas in som en demo-PT med påhittad data.</p>}
         <div className="space-y-1.5">
-          <Label htmlFor="email" className={AUTH_LABEL}>
+          <Label htmlFor={`${idPrefix}email`} className={AUTH_LABEL}>
             E-post
           </Label>
-          <Input id="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} className={AUTH_INPUT} />
+          <Input id={`${idPrefix}email`} type="email" autoComplete="username" required autoFocus={autoFocus} value={email} onChange={(e) => setEmail(e.target.value)} className={AUTH_INPUT} />
         </div>
         <div className="space-y-1.5">
           <div className="flex items-baseline justify-between">
-            <Label htmlFor="password" className={AUTH_LABEL}>
+            <Label htmlFor={`${idPrefix}password`} className={AUTH_LABEL}>
               Lösenord
             </Label>
             <Link href="/glomt-losenord?pt=1" className="text-xs text-muted-foreground underline-offset-4 hover:underline">
               Glömt lösenordet?
             </Link>
           </div>
-          <Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className={AUTH_INPUT} />
+          <Input id={`${idPrefix}password`} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className={AUTH_INPUT} />
         </div>
         <Button type="submit" size="lg" className="h-12 w-full rounded-xl text-base font-semibold" disabled={pending}>
           {pending && <Loader2 className="animate-spin" aria-hidden />}
@@ -110,7 +120,5 @@ export function PtLoginForm() {
           </Link>
         </p>
       </form>
-    </AuthCard>
-    </>
   )
 }

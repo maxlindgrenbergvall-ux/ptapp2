@@ -651,3 +651,23 @@ html.app-enter [data-testid="pt-bottom-nav"] {
 html.known-account [data-start-default] {
   visibility: hidden;
 }
+
+/* v88: Kom igång – med ett minne av senaste rollen döljs väljaren tills rätt panel öppnats. */
+html.start-remembered [data-start-screen]:not([data-ready]) {
+  visibility: hidden;
+}
+/* Ljusstrimman över rollknapparna: sveper förbi var sjunde sekund. */
+@keyframes start-sheen {
+  0%, 82% { transform: translateX(0) skewX(-20deg); opacity: 0; }
+  86% { opacity: 1; }
+  100% { transform: translateX(420%) skewX(-20deg); opacity: 0; }
+}
+.start-sheen {
+  animation: start-sheen 7s var(--ease-out-soft) 1.2s infinite;
+}
+[data-testid="start-role-pt"] .start-sheen {
+  animation-delay: 1.5s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .start-sheen { animation: none; display: none; }
+}
