@@ -585,6 +585,13 @@ Varukorgen och köpdialogen visar *Serviceavgift (5 %)* eller *Serviceavgift (10
 - **Kontroll före inloggning:** appen kontrollerar igen innan webbläsaren öppnas, och visar annars ett vänligt fel med hänvisning till e-post och lösenord.
 - **Ingen uppkoppling:** går inställningarna inte att läsa visas båda knapparna som förut.
 
+## Nytt i v90: "Mailat" i CRM:et och vem som skrev en anteckning
+
+- **Mailat:** ny snabbknapp bredvid *DM skickat* för mejl som skickats utanför CRM:et (t.ex. från den egna inkorgen). Leaden blir *Kontaktad*, kanalen sätts till e-post och den räknas som kontaktad i statistiken. Köade mejl pausas inte. Snabbknapparna ligger nu fyra per rad.
+- **Vem som skrev:** varje anteckning och loggad händelse visar förnamnet, t.ex. "Max · 9 dec 14:02". Namnet sätts av databasen (full_name/name i kontot, annars e-postens första del: max@… → Max) och går inte att fejka från webbläsaren. Befintliga anteckningar och händelser får namnet i efterhand.
+
+**Migration:** `supabase/migrations/20261211000000_v90_crm_email_sent_authors.sql` · **Tester:** `supabase/tests/rls_v90.test.sql`, `e2e/crm-conversion.unit.ts`, `e2e/v90-crm-mailat.test.mjs`
+
 ## Nytt i v89: snabbare viktnedgång, kalorier per måltid, Hälsa & ansvar och appen i reklamfilmernas stil
 
 - **Viktnedgång upp till 1 kg/vecka:** tidigare stoppade golvet (aldrig under BMR) takten på ca 0,4–0,5 kg/v trots att reglaget gick till 1. Nu: *Intensiv* (snabbare än 0,5 kg/v) får gå under BMR men aldrig under 1 200 kcal (kvinnor) / 1 500 kcal (män), med en tydlig varning. Nytt reglage **Extra rörelse per dag** (+150 … +600 kcal) höjer energibehovet; räcker inte golvet visas den faktiska takten och en knapp "Lägg till +N kcal" som når vald takt (`src/lib/goals/metabolism.ts`).

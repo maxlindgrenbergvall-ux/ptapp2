@@ -1,6 +1,6 @@
 "use client"
 
-import { AtSign, BellRing, CalendarCheck, CalendarClock, Check, CheckCheck, Copy, ExternalLink, Flame, MessageCircle, PhoneCall, PhoneOff, Reply, ShieldAlert, UserPlus, X, type LucideIcon } from "lucide-react"
+import { AtSign, BellRing, CalendarCheck, CalendarClock, Check, CheckCheck, Copy, ExternalLink, Flame, Mail, MessageCircle, PhoneCall, PhoneOff, Reply, ShieldAlert, UserPlus, X, type LucideIcon } from "lucide-react"
 import * as React from "react"
 import { toast } from "sonner"
 
@@ -92,6 +92,7 @@ export function CompanyFormSection({ lead, busy, onUpdate }: { lead: Lead; busy:
 
 const QUICK: { kind: ActivityKind; icon: LucideIcon; label: string }[] = [
   { kind: "dm_sent", icon: AtSign, label: "DM skickat" },
+  { kind: "email_sent", icon: Mail, label: "Mailat" },
   { kind: "dm_reply", icon: MessageCircle, label: "Svar på DM" },
   { kind: "email_reply", icon: Reply, label: "Svar på mejl" },
   { kind: "call_held", icon: CheckCheck, label: "Samtal klart" },
@@ -131,7 +132,8 @@ export function QuickLog({ lead, onLogged, onUpdate, busy }: { lead: Lead; onLog
       <h3 id="quick-title" className="text-sm font-semibold">
         Logga
       </h3>
-      <div className="grid grid-cols-3 gap-1.5">
+      {/* v90: sju knappar – fyra per rad, Blev PT tar två platser så att raderna går jämnt ut. */}
+      <div className="grid grid-cols-4 gap-1.5">
         {QUICK.map(({ kind, icon: Icon, label }) => (
           <button
             key={kind}
@@ -140,7 +142,7 @@ export function QuickLog({ lead, onLogged, onUpdate, busy }: { lead: Lead; onLog
             onClick={() => void log(kind)}
             className={cn(
               "flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl border border-border/70 px-1 py-1.5 text-[11px] font-medium transition-[border-color,background-color,transform] duration-200 hover:border-primary/50 hover:bg-primary/[0.06] active:scale-95 disabled:opacity-50",
-              kind === "converted" && "border-primary/40 text-primary"
+              kind === "converted" && "col-span-2 border-primary/40 text-primary"
             )}
             data-testid={`log-${kind}`}
           >
@@ -248,7 +250,7 @@ export function DmHelper({ lead, sender }: { lead: Lead; sender: string | null }
   )
 }
 
-const KIND_ICON: Record<ActivityKind, LucideIcon> = { dm_sent: AtSign, dm_reply: MessageCircle, email_reply: Reply, call_booked: PhoneCall, call_held: CheckCheck, no_show: PhoneOff, converted: UserPlus }
+const KIND_ICON: Record<ActivityKind, LucideIcon> = { dm_sent: AtSign, email_sent: Mail, dm_reply: MessageCircle, email_reply: Reply, call_booked: PhoneCall, call_held: CheckCheck, no_show: PhoneOff, converted: UserPlus }
 
 /** Aktiviteter i tidsordning (nyast först). */
 export function ActivityList({ activities }: { activities: Activity[] }) {
@@ -265,7 +267,10 @@ export function ActivityList({ activities }: { activities: Activity[] }) {
             <span className="min-w-0 flex-1">
               <span className="font-medium">{ACTIVITY_LABEL[a.kind]}</span>
               {a.body && <span className="text-muted-foreground"> · {a.body}</span>}
-              <span className="block text-[11px] text-muted-foreground tabular">{fmtDateTime(a.occurredAt)}</span>
+              <span className="block text-[11px] text-muted-foreground tabular">
+                {a.authorName && <span className="font-medium text-foreground/80" data-testid="activity-author">{a.authorName} · </span>}
+                {fmtDateTime(a.occurredAt)}
+              </span>
             </span>
           </li>
         )

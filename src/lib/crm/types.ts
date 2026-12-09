@@ -164,6 +164,8 @@ export interface Note {
   leadId: string
   body: string
   createdAt: string
+  /** v90: förnamnet på den som skrev anteckningen (sätts av databasen). */
+  authorName?: string | null
 }
 
 /**
@@ -196,10 +198,11 @@ export interface EmailTemplate {
 export type TemplateInput = Omit<EmailTemplate, "id" | "key" | "updatedAt"> & { id?: string }
 
 /** Aktiviteter som loggas för hand (v53). */
-export const ACTIVITY_KINDS = ["dm_sent", "dm_reply", "email_reply", "call_booked", "call_held", "no_show", "converted"] as const
+export const ACTIVITY_KINDS = ["dm_sent", "email_sent", "dm_reply", "email_reply", "call_booked", "call_held", "no_show", "converted"] as const
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number]
 export const ACTIVITY_LABEL: Record<ActivityKind, string> = {
   dm_sent: "DM skickat",
+  email_sent: "Mailat",
   dm_reply: "Svar på DM",
   email_reply: "Svar på mejl",
   call_booked: "Samtal bokat",
@@ -213,6 +216,8 @@ export interface Activity {
   kind: ActivityKind
   body: string | null
   occurredAt: string
+  /** v90: förnamnet på den som loggade händelsen (saknas för automatiska och äldre rader). */
+  authorName?: string | null
 }
 
 export const EMAIL_STATUSES = ["pending_approval", "queued", "sending", "sent", "delivered", "bounced", "complained", "failed", "cancelled"] as const

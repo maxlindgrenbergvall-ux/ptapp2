@@ -127,6 +127,10 @@ check(todo.length === 2 && todo[0].lead.id === "A", "Att göra: svarat först, k
 // --------------------------------------------------------- aktiviteter ---
 check(activityEffect("dm_sent", { status: "new" }, "t").patch.status === "emailed", "DM skickat → Kontaktad")
 check(activityEffect("dm_reply", { status: "emailed" }, "t").cancelQueued, "svar → automatiska mejl pausas")
+// v90: Mailat (utanför CRM:et) räknas som kontakt via e-post och pausar inga köade mejl.
+const mailed = activityEffect("email_sent", { status: "qualified" }, "t")
+check(mailed.patch.status === "emailed" && mailed.patch.preferredChannel === "email" && mailed.patch.lastContactedAt === "t" && !mailed.cancelQueued, "Mailat → Kontaktad, kanal e-post")
+check(activityEffect("email_sent", { status: "meeting" }, "t").patch.status === undefined, "Mailat flyttar aldrig statusen bakåt")
 const booked = activityEffect("call_booked", { status: "replied" }, "t", "2026-11-20T09:00:00Z")
 check(booked.patch.status === "meeting" && booked.patch.meetingAt === "2026-11-20T09:00:00Z", "samtal bokat → Samtal bokat med tid")
 check(activityEffect("dm_sent", { status: "replied" }, "t").patch.status === undefined, "statusen går aldrig bakåt")

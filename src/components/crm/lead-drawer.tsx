@@ -360,7 +360,10 @@ function Body({ lead, onSaved, onDeleted, onActivity, senderName }: { lead: Lead
           {notes?.map((n) => (
             <li key={n.id} className="rise-in rounded-xl bg-muted/50 px-3 py-2 text-sm">
               <p className="whitespace-pre-wrap">{n.body}</p>
-              <p className="mt-1 text-[11px] text-muted-foreground">{fmtDateTime(n.createdAt)}</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {n.authorName && <span className="font-medium text-foreground/80" data-testid="note-author">{n.authorName} · </span>}
+                {fmtDateTime(n.createdAt)}
+              </p>
             </li>
           ))}
           {notes?.length === 0 && <li className="text-xs text-muted-foreground">Inga anteckningar än.</li>}

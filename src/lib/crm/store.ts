@@ -134,7 +134,10 @@ function toLead(r: Row): Lead {
     verifiedAt: s(r.verified_at),
   }
 }
-const toNote = (r: Row): Note => ({ id: String(r.id), leadId: String(r.lead_id), body: String(r.body), createdAt: String(r.created_at) })
+/** Demoläget har ingen inloggad person – anteckningar och händelser står på "Max". */
+const DEMO_AUTHOR = "Max"
+
+const toNote = (r: Row): Note => ({ id: String(r.id), leadId: String(r.lead_id), body: String(r.body), createdAt: String(r.created_at), authorName: s(r.author_name) })
 const toTemplate = (r: Row): EmailTemplate => ({
   id: String(r.id),
   key: s(r.template_key),
@@ -160,7 +163,7 @@ const templateRow = (t: TemplateInput) => ({
   followup_subject: t.followupBody ? t.followupSubject || null : null,
   followup_body: t.followupDays ? t.followupBody || null : null,
 })
-const toActivity = (r: Row): Activity => ({ id: String(r.id), leadId: String(r.lead_id), kind: r.kind as ActivityKind, body: s(r.body), occurredAt: String(r.occurred_at) })
+const toActivity = (r: Row): Activity => ({ id: String(r.id), leadId: String(r.lead_id), kind: r.kind as ActivityKind, body: s(r.body), occurredAt: String(r.occurred_at), authorName: s(r.author_name) })
 const toLog = (r: Row): EmailLog => ({
   id: String(r.id),
   leadId: String(r.lead_id),
@@ -567,7 +570,7 @@ function seed(): DemoState {
     mk(9, { name: "Amira Haddad", segment: "freelance", status: "new", email: "amira@haddadtraning.example", emailVerified: null, phone: "+46761112233", websiteUrl: "https://haddadtraning.example", city: "Västerås", specialties: ["Kost", "Viktnedgång"], source: "csv" }, 1),
   ]
   const templates: EmailTemplate[] = DEFAULT_TEMPLATES.map((t, i) => ({ id: `20000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`, key: t.key, segment: t.segment, kind: t.kind, companyForm: t.companyForm, name: t.name, subject: t.subject, body: t.body, followupDays: t.followupDays, followupSubject: t.followupSubject, followupBody: t.followupBody, updatedAt: ago(1) }))
-  const notes: Note[] = [{ id: randomUUID(), leadId: leads[3].id, body: "Svarade att hon vill se en demo efter jul. Följ upp vecka 2.", createdAt: ago(5) }]
+  const notes: Note[] = [{ id: randomUUID(), leadId: leads[3].id, body: "Svarade att hon vill se en demo efter jul. Följ upp vecka 2.", createdAt: ago(5), authorName: "Simon" }]
   const logs: EmailLog[] = [
     { id: randomUUID(), leadId: leads[2].id, templateId: templates[3].id, createdAt: ago(3), toEmail: leads[2].email!, subject: "Onlinecoaching utan PDF:er och DM-kaos", body: "Hej Viktor, …", status: "delivered", scheduledAt: ago(3), sentAt: ago(3), deliveredAt: ago(3), resendId: "demo-1", error: null, step: 1, parentId: null, openedAt: null, openCount: 0, approvedAt: ago(20), editedAt: null },
     { id: randomUUID(), leadId: leads[3].id, templateId: templates[2].id, createdAt: ago(20), toEmail: leads[3].email!, subject: "Dina PT-klienter mellan passen på Nordic Wellness", body: "Hej Maja, …", status: "delivered", scheduledAt: ago(20), sentAt: ago(20), deliveredAt: ago(20), resendId: "demo-2", error: null, step: 1, parentId: null, openedAt: null, openCount: 0, approvedAt: ago(20), editedAt: null },
@@ -659,7 +662,7 @@ export class DemoStore implements CrmStore {
     return demo().notes.filter((n) => n.leadId === leadId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   }
   async addNote(leadId: string, body: string) {
-    const note: Note = { id: randomUUID(), leadId, body, createdAt: new Date().toISOString() }
+    const note: Note = { id: randomUUID(), leadId, body, createdAt: new Date().toISOString(), authorName: DEMO_AUTHOR }
     demo().notes.push(note)
     return note
   }
@@ -769,7 +772,7 @@ export class DemoStore implements CrmStore {
       .slice(0, opts.limit ?? 2000)
   }
   async addActivity(a: { leadId: string; kind: ActivityKind; body: string | null; occurredAt: string }) {
-    const activity: Activity = { id: randomUUID(), ...a }
+    const activity: Activity = { id: randomUUID(), ...a, authorName: DEMO_AUTHOR }
     demo().activities.push(activity)
     return activity
   }

@@ -38,7 +38,7 @@ export function crmStats(leads: Lead[], logs: EmailLog[], activities: Activity[]
   const byLead = new Map<string, Activity[]>()
   for (const a of activities) byLead.set(a.leadId, [...(byLead.get(a.leadId) ?? []), a])
   const meetingLead = (l: Lead) => l.status === "meeting" || l.status === "customer" || Boolean(l.meetingAt) || (byLead.get(l.id) ?? []).some((a) => a.kind === "call_booked")
-  const contacted = leads.filter((l) => l.lastContactedAt || l.lastEmailedAt || sentFirst.some((s) => s.leadId === l.id) || (byLead.get(l.id) ?? []).some((a) => a.kind === "dm_sent"))
+  const contacted = leads.filter((l) => l.lastContactedAt || l.lastEmailedAt || sentFirst.some((s) => s.leadId === l.id) || (byLead.get(l.id) ?? []).some((a) => a.kind === "dm_sent" || a.kind === "email_sent"))
   const replied = contacted.filter(reached)
   const meetings = contacted.filter(meetingLead)
   const converted = leads.filter((l) => l.status === "customer" || l.convertedAt)
@@ -91,6 +91,9 @@ export function activityEffect(kind: Activity["kind"], lead: Pick<Lead, "status"
   switch (kind) {
     case "dm_sent":
       return { patch: { ...forward("emailed"), lastContactedAt: at, preferredChannel: "instagram" as const }, cancelQueued: false }
+    // v90: mejl skickat utanför CRM:et (t.ex. från den egna inkorgen).
+    case "email_sent":
+      return { patch: { ...forward("emailed"), lastContactedAt: at, preferredChannel: "email" as const }, cancelQueued: false }
     case "dm_reply":
     case "email_reply":
       return { patch: { ...forward("replied"), lastContactedAt: at }, cancelQueued: true }

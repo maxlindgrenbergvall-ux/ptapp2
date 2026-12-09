@@ -3,6 +3,7 @@
  * eller PostgRESTs "Could not find … in the schema cache") och pekar ut vilken.
  */
 export function missingMigration(message: string): { what: string; file: string } | null {
+  if (/crm_activities_kind_check|author_name/i.test(message)) return { what: "Mailat och anteckningarnas författare (v90)", file: "20261211000000_v90_crm_email_sent_authors.sql" }
   if (!/does not exist|could not find the .* (?:table|column|function)|schema cache/i.test(message)) return null
   const v53 = /crm_activities|company_form|org_number|preferred_channel|next_action|last_contacted|meeting_at|converted_|template_key|followup_|archived|parent_id|open_count|opened_at|crm_sync_conversions|\bstep\b|"kind"|\bkind\b/i
   if (v53.test(message)) return { what: "CRM-uppdateringen från v53", file: "20261124000000_v53_crm_conversion.sql" }
