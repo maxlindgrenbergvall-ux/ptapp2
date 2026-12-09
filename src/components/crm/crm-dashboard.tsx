@@ -6,7 +6,6 @@ import * as React from "react"
 import { toast } from "sonner"
 
 import { EmptyState } from "@/components/common"
-import { BudgetMeter } from "@/components/crm/budget-meter"
 import { AddLeadDialog } from "@/components/crm/add-lead-dialog"
 import { LeadDrawer } from "@/components/crm/lead-drawer"
 import { OutreachDialog, TemplatesDialog } from "@/components/crm/outreach-dialog"
@@ -272,8 +271,6 @@ export function CrmDashboard() {
         <Kpi icon={PhoneCall} label="Bokade samtal" value={kpi.meetings} of={kpi.contacted} />
         <Kpi icon={CheckCheck} label="Konverterade PT:er" value={kpi.customers} of={kpi.total} accent className="col-span-2 sm:col-span-1" />
       </div>
-
-      <BudgetMeter />
 
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">

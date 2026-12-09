@@ -41,7 +41,8 @@ check(Math.abs(r.budget.months[0].costs - janBefore) < 0.01, "borttagen kostnad 
 
 // ------------------------------------------------------- 2. telefonvy ---
 await p.goto(`${base}/admin/leads`)
-await p.waitForSelector("[data-testid=budget]")
+await p.waitForSelector("[data-testid=lead-cards]")
+check((await p.locator("[data-testid=budget]").count()) === 0, "mätaren visas inte under Leads")
 const width = await p.evaluate(() => {
   const W = document.documentElement.clientWidth
   return [...document.querySelectorAll("[data-testid=crm] *")].filter((el) => {
@@ -58,6 +59,8 @@ const kpis = await p.locator("[data-testid=kpis] > div").evaluateAll((els) => el
 check(kpis.length === 5 && kpis[4] > kpis[0] * 1.8, "KPI: två kolumner, sista över hela bredden", kpis)
 
 // ---------------------------------------------------------- 3. mätaren ---
+await p.goto(`${base}/admin/analytics`)
+await p.waitForSelector("[data-testid=budget-summary]")
 const text = async (id) => (await p.locator(`[data-testid=${id}]`).innerText()).replace(/\s/g, " ")
 const summary = await text("budget-summary")
 check(/370 000 kr/.test(summary) && /289 100 kr/.test(summary), "mätaren visar mål och tak", summary)
@@ -84,6 +87,8 @@ ok("kostnad tas bort i dialogen")
 await p.keyboard.press("Escape")
 
 // ---------------------------------------------------- 4. Lägg till lead ---
+await p.goto(`${base}/admin/leads`)
+await p.waitForSelector("[data-testid=lead-cards]")
 await p.click("[data-testid=open-add]")
 await p.getByRole("tab", { name: /Manuellt/ }).click()
 const name = await p.locator("#al-name").boundingBox()
