@@ -8,6 +8,7 @@ import { scoreLead } from "@/lib/crm/score"
 import { DEFAULT_TEMPLATES } from "@/lib/crm/templates"
 import type { ProspectConfig, ProspectJob, ProspectState, ProspectStatus } from "@/lib/crm/prospect-types"
 import { impliedCompanyForm } from "@/lib/crm/compliance"
+import type { BudgetData, Cost, CostCategory } from "@/lib/crm/budget"
 import { emailKey, instagramKey, websiteKey, type Activity, type ActivityKind, type EmailLog, type EmailStatus, type EmailTemplate, type Lead, type LeadInput, type Note, type ServerLeadPatch, type TemplateInput } from "@/lib/crm/types"
 
 /**
@@ -78,11 +79,18 @@ export interface CrmStore {
   claimJob(id: string): Promise<ProspectJob | null>
   /** Sparar och släpper låset. */
   saveJob(id: string, patch: { status?: ProspectStatus; state?: ProspectState; error?: string | null }): Promise<ProspectJob | null>
+  // v87: budget
+  /** Intäkter (exkl. moms) och loggade kostnader per månad, plus årets kostnadsposter. */
+  budget(year: number): Promise<BudgetData>
+  addCost(c: { spentOn: string; category: CostCategory; amountSek: number; note: string | null }): Promise<Cost>
+  deleteCost(id: string): Promise<void>
 }
 
 // ------------------------------------------------------------ Supabase ---
 type Row = Record<string, unknown>
 const s = (v: unknown) => (v == null ? null : String(v))
+
+const toCost = (r: Row): Cost => ({ id: String(r.id), spentOn: String(r.spent_on), category: r.category as CostCategory, amountSek: Number(r.amount_sek), note: s(r.note), createdAt: String(r.created_at) })
 
 function toLead(r: Row): Lead {
   return {
@@ -314,6 +322,28 @@ export class SupabaseStore implements CrmStore {
     const { error } = await this.db.from("crm_notes").delete().eq("id", id)
     this.fail(error)
   }
+  async budget(year: number): Promise<BudgetData> {
+    const [months, costs] = await Promise.all([
+      this.db.rpc("crm_budget_months", { p_year: year }),
+      this.db.from("crm_costs").select("*").gte("spent_on", `${year}-01-01`).lte("spent_on", `${year}-12-31`).order("spent_on", { ascending: false }).order("created_at", { ascending: false }).limit(500),
+    ])
+    this.fail(months.error)
+    this.fail(costs.error)
+    return {
+      year,
+      months: ((months.data ?? []) as Row[]).map((r) => ({ month: Number(r.month), revenue: Number(r.revenue), costs: Number(r.costs) })),
+      costs: ((costs.data ?? []) as Row[]).map(toCost),
+    }
+  }
+  async addCost(c: { spentOn: string; category: CostCategory; amountSek: number; note: string | null }) {
+    const { data, error } = await this.db.from("crm_costs").insert({ spent_on: c.spentOn, category: c.category, amount_sek: c.amountSek, note: c.note, created_by: this.userId }).select("*").single()
+    this.fail(error)
+    return toCost(data)
+  }
+  async deleteCost(id: string) {
+    const { error } = await this.db.from("crm_costs").delete().eq("id", id)
+    this.fail(error)
+  }
   async listTemplates() {
     const read = () => this.db.from("crm_email_templates").select("*").order("name")
     let { data, error } = await read()
@@ -475,6 +505,7 @@ interface DemoState {
   activities: Activity[]
   suppressed: Map<string, string>
   jobs: (ProspectJob & { lockedUntil: number })[]
+  costs: Cost[]
 }
 
 /** Påhittade personer och adresser (domäner under .example går aldrig att nå). */
@@ -542,7 +573,11 @@ function seed(): DemoState {
     { id: randomUUID(), leadId: leads[3].id, templateId: templates[2].id, createdAt: ago(20), toEmail: leads[3].email!, subject: "Dina PT-klienter mellan passen på Nordic Wellness", body: "Hej Maja, …", status: "delivered", scheduledAt: ago(20), sentAt: ago(20), deliveredAt: ago(20), resendId: "demo-2", error: null, step: 1, parentId: null, openedAt: null, openCount: 0, approvedAt: ago(20), editedAt: null },
   ]
   const activities: Activity[] = [{ id: randomUUID(), leadId: leads[3].id, kind: "email_reply", body: "Vill se en demo efter jul", occurredAt: ago(5) }]
-  return { leads, notes, templates, logs, activities, suppressed: new Map(), jobs: [] }
+  const costs: Cost[] = [
+    { id: randomUUID(), spentOn: "2027-01-02", category: "fixed", amountSek: 6_400, note: "Verktyg och drift", createdAt: ago(1) },
+    { id: randomUUID(), spentOn: "2027-01-03", category: "marketing", amountSek: 2_500, note: "Instagramkampanj", createdAt: ago(1) },
+  ]
+  return { leads, notes, templates, logs, activities, suppressed: new Map(), jobs: [], costs }
 }
 
 const globalDemo = globalThis as typeof globalThis & { __coaviraCrmDemo?: DemoState }
@@ -630,6 +665,23 @@ export class DemoStore implements CrmStore {
   }
   async deleteNote(id: string) {
     demo().notes = demo().notes.filter((n) => n.id !== id)
+  }
+  async budget(year: number): Promise<BudgetData> {
+    const costs = demo().costs.filter((c) => c.spentOn.startsWith(`${year}-`)).sort((a, b) => b.spentOn.localeCompare(a.spentOn) || b.createdAt.localeCompare(a.createdAt))
+    const months = Array.from({ length: 12 }, (_, i) => ({
+      month: i + 1,
+      revenue: 0,
+      costs: costs.filter((c) => Number(c.spentOn.slice(5, 7)) === i + 1).reduce((a, c) => a + c.amountSek, 0),
+    }))
+    return { year, months, costs }
+  }
+  async addCost(c: { spentOn: string; category: CostCategory; amountSek: number; note: string | null }) {
+    const cost: Cost = { id: randomUUID(), ...c, createdAt: new Date().toISOString() }
+    demo().costs.push(cost)
+    return cost
+  }
+  async deleteCost(id: string) {
+    demo().costs = demo().costs.filter((c) => c.id !== id)
   }
   async listTemplates() {
     return [...demo().templates]

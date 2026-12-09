@@ -49,14 +49,14 @@ export function AdminShell({ demo, children }: { demo: boolean; children: React.
                   aria-current={on ? "page" : undefined}
                   className={on ? "flex items-center gap-1.5 rounded-lg bg-primary/10 px-2.5 py-1.5 font-medium text-primary" : "flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-muted-foreground hover:text-foreground"}
                 >
-                  <Icon className="size-4" /> {label}
+                  <Icon className="size-4 shrink-0" /> <span className={on ? undefined : "sr-only sm:not-sr-only"}>{label}</span>
                 </Link>
               )
             })}
           </nav>
           {demo && (
-            <span className="ml-auto rounded-full border border-warning/40 bg-warning/10 px-2.5 py-1 text-xs font-medium text-warning" data-testid="crm-demo">
-              Demoläge – påhittad data
+            <span className="ml-auto shrink-0 rounded-full border border-warning/40 bg-warning/10 px-2.5 py-1 text-xs font-medium whitespace-nowrap text-warning" data-testid="crm-demo">
+              Demo<span className="hidden sm:inline">läge – påhittad data</span>
             </span>
           )}
         </div>

@@ -17,6 +17,7 @@ import { activityEffect } from "@/lib/crm/stats"
 import { senderName } from "@/lib/crm/templates"
 import { ACTIVITY_KINDS, CHANNELS, CITIES, COMPANY_FORMS, emailKey, ENGAGED, instagramKey, LEGAL_BASES, SEGMENTS, STATUSES, type Lead, type LeadInput, type ServerLeadPatch } from "@/lib/crm/types"
 import { missingMigration } from "@/lib/crm/migrations"
+import { BUDGET_YEAR, COST_CATEGORIES } from "@/lib/crm/budget"
 import { bolagsverketConfigured } from "@/lib/crm/enrichment/bolagsverket"
 import { COMPANY_TYPES, ENRICH_FIELDS, type CompanyType } from "@/lib/crm/enrichment/decide"
 import { enrichLead, enrichPending, pendingLeads } from "@/lib/crm/enrichment/engine"
@@ -130,6 +131,20 @@ const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("enrich.preview"), url: z.string().trim().min(4).max(500) }).strict(),
   z.object({ action: z.literal("note.add"), leadId: uuid, body: text(4000).min(1) }).strict(),
   z.object({ action: z.literal("note.delete"), id: uuid }).strict(),
+  // v87: budget
+  z.object({ action: z.literal("budget.get"), year: z.number().int().min(2020).max(2100).optional() }).strict(),
+  z.object({
+    action: z.literal("cost.add"),
+    cost: z
+      .object({
+        spentOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => !Number.isNaN(Date.parse(d)) && d >= "2020-01-01" && d <= "2100-12-31", "Ogiltigt datum"),
+        category: z.enum(COST_CATEGORIES),
+        amountSek: z.number().positive().max(10_000_000).transform((n) => Math.round(n * 100) / 100),
+        note: z.string().trim().max(200).nullish().transform((v) => v || null),
+      })
+      .strict(),
+  }).strict(),
+  z.object({ action: z.literal("cost.delete"), id: uuid }).strict(),
   z.object({
     action: z.literal("template.save"),
     template: z
@@ -368,6 +383,13 @@ export async function POST(request: Request) {
         return NextResponse.json({ note: await store.addNote(input.leadId, input.body) })
       case "note.delete":
         await store.deleteNote(input.id)
+        return NextResponse.json({ ok: true })
+      case "budget.get":
+        return NextResponse.json({ budget: await store.budget(input.year ?? BUDGET_YEAR) })
+      case "cost.add":
+        return NextResponse.json({ cost: await store.addCost(input.cost) })
+      case "cost.delete":
+        await store.deleteCost(input.id)
         return NextResponse.json({ ok: true })
       case "template.save": {
         const t = input.template

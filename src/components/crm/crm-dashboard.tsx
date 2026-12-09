@@ -6,6 +6,7 @@ import * as React from "react"
 import { toast } from "sonner"
 
 import { EmptyState } from "@/components/common"
+import { BudgetMeter } from "@/components/crm/budget-meter"
 import { AddLeadDialog } from "@/components/crm/add-lead-dialog"
 import { LeadDrawer } from "@/components/crm/lead-drawer"
 import { OutreachDialog, TemplatesDialog } from "@/components/crm/outreach-dialog"
@@ -233,9 +234,9 @@ export function CrmDashboard() {
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Leads</h1>
           <p className="text-sm text-muted-foreground">Personliga tränare i Sverige – frilans, influencers och gymkedjor.</p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
           {(pendingCount > 0 || batch) && (
-            <Button variant="outline" onClick={() => void enrichAll()} disabled={Boolean(batch)} className={cn("relative overflow-hidden", batch && "enrich-sweep")} data-testid="enrich-all">
+            <Button variant="outline" onClick={() => void enrichAll()} disabled={Boolean(batch)} className={cn("relative col-span-2 overflow-hidden", batch && "enrich-sweep")} data-testid="enrich-all">
               <Sparkles className={cn(batch && "animate-pulse text-primary")} />
               {batch ? `Berikar ${batch.done}/${batch.total}` : `Auto-berika nya (${pendingCount})`}
             </Button>
@@ -246,7 +247,7 @@ export function CrmDashboard() {
           <Button variant="outline" onClick={() => setEditingTemplates(true)} data-testid="open-templates">
             <FilePen /> Mallar
           </Button>
-          <Button onClick={() => setAdding(true)} data-testid="open-add">
+          <Button onClick={() => setAdding(true)} className="order-first col-span-2 h-11 sm:order-none sm:h-9" data-testid="open-add">
             <Plus /> Lägg till leads
           </Button>
         </div>
@@ -264,22 +265,24 @@ export function CrmDashboard() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-testid="kpis">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5" data-testid="kpis">
         <Kpi icon={Users} label="Leads totalt" value={kpi.total} />
         <Kpi icon={ShieldCheck} label="Verifierade e-postadresser" value={kpi.verified} of={kpi.total} />
         <Kpi icon={MailCheck} label="Kontaktade" value={kpi.contacted} of={kpi.total} />
         <Kpi icon={PhoneCall} label="Bokade samtal" value={kpi.meetings} of={kpi.contacted} />
-        <Kpi icon={CheckCheck} label="Konverterade PT:er" value={kpi.customers} of={kpi.total} accent />
+        <Kpi icon={CheckCheck} label="Konverterade PT:er" value={kpi.customers} of={kpi.total} accent className="col-span-2 sm:col-span-1" />
       </div>
+
+      <BudgetMeter />
 
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-48 flex-1">
+          <div className="relative w-full sm:w-auto sm:min-w-48 sm:flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Sök namn, e-post, gym, ort …" className="pl-9" aria-label="Sök bland leads" data-testid="crm-search" />
           </div>
           <Select value={status} onValueChange={(v) => setStatus(v as Status | typeof ALL)}>
-            <SelectTrigger className="w-44" aria-label="Filtrera på status">
+            <SelectTrigger className="min-w-0 flex-1 px-2.5 text-xs sm:w-44 sm:flex-none sm:px-3 sm:text-sm" aria-label="Filtrera på status">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -292,7 +295,7 @@ export function CrmDashboard() {
             </SelectContent>
           </Select>
           <Select value={score} onValueChange={(v) => setScore(v as ScoreFilter)}>
-            <SelectTrigger className="w-40" aria-label="Filtrera på lead score">
+            <SelectTrigger className="min-w-0 flex-1 px-2.5 text-xs sm:w-40 sm:flex-none sm:px-3 sm:text-sm" aria-label="Filtrera på lead score">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -303,7 +306,7 @@ export function CrmDashboard() {
             </SelectContent>
           </Select>
           <Select value={city} onValueChange={setCity}>
-            <SelectTrigger className="w-40" aria-label="Filtrera på ort">
+            <SelectTrigger className="min-w-0 flex-1 px-2.5 text-xs sm:w-40 sm:flex-none sm:px-3 sm:text-sm" aria-label="Filtrera på ort">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -315,7 +318,7 @@ export function CrmDashboard() {
               ))}
             </SelectContent>
           </Select>
-          <div className="ml-auto flex rounded-lg border border-border/70 p-0.5" role="tablist" aria-label="Vy">
+          <div className="flex w-full rounded-lg border border-border/70 p-0.5 sm:ml-auto sm:w-auto" role="tablist" aria-label="Vy">
             {(
               [
                 ["review", ScanSearch, `Granska${toReview ? ` (${toReview})` : ""}`],
@@ -333,14 +336,15 @@ export function CrmDashboard() {
                 aria-selected={view === key}
                 onClick={() => setView(key)}
                 data-testid={`view-${key}`}
-                className={cn("flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium transition-colors duration-200", view === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
+                aria-label={label}
+                className={cn("flex h-9 flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-medium transition-colors duration-200 sm:h-8 sm:flex-none", view === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
               >
                 <Icon className="size-4" /> <span className="hidden sm:inline">{label}</span>
               </button>
             ))}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Segment">
+        <div className="-mx-4 flex [scrollbar-width:none] items-center gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" role="group" aria-label="Segment">
           <Chip active={segment === ALL} onClick={() => setSegment(ALL)}>
             Alla <Count n={leads.length} />
           </Chip>
@@ -352,7 +356,7 @@ export function CrmDashboard() {
           {filtered && (
             <button
               type="button"
-              className="ml-1 text-xs text-muted-foreground underline-offset-4 hover:underline"
+              className="ml-1 shrink-0 whitespace-nowrap text-xs text-muted-foreground underline-offset-4 hover:underline"
               onClick={() => {
                 setQ("")
                 setSegment(ALL)
@@ -369,9 +373,9 @@ export function CrmDashboard() {
 
       {selectedIds.length > 0 && view !== "queue" && (
         <div className="rise-in sticky top-[calc(3.5rem+var(--safe-top)+0.5rem)] z-20 flex flex-wrap items-center gap-2 rounded-2xl border border-primary/30 bg-card p-2 pl-4 shadow-float" data-testid="bulk-bar">
-          <span className="text-sm font-medium">{selectedIds.length} valda</span>
+          <span className="w-full text-sm font-medium sm:w-auto">{selectedIds.length} valda</span>
           <Select value="" onValueChange={(v) => void bulk(selectedIds, { status: v as Status })}>
-            <SelectTrigger className="h-8 w-40" aria-label="Sätt status på valda">
+            <SelectTrigger className="h-8 min-w-0 flex-1 sm:w-40 sm:flex-none" aria-label="Sätt status på valda">
               <SelectValue placeholder="Sätt status" />
             </SelectTrigger>
             <SelectContent>
@@ -383,7 +387,7 @@ export function CrmDashboard() {
             </SelectContent>
           </Select>
           <Select value="" onValueChange={(v) => void bulk(selectedIds, { companyForm: v as CompanyForm })}>
-            <SelectTrigger className="h-8 w-40" aria-label="Sätt bolagsform på valda" data-testid="bulk-company-form">
+            <SelectTrigger className="h-8 min-w-0 flex-1 sm:w-40 sm:flex-none" aria-label="Sätt bolagsform på valda" data-testid="bulk-company-form">
               <SelectValue placeholder="Bolagsform" />
             </SelectTrigger>
             <SelectContent>
@@ -395,7 +399,7 @@ export function CrmDashboard() {
             </SelectContent>
           </Select>
           <Select value="" onValueChange={(v) => void bulk(selectedIds, { legalBasis: v as LegalBasis })}>
-            <SelectTrigger className="h-8 w-44" aria-label="Sätt rättslig grund på valda" data-testid="bulk-legal">
+            <SelectTrigger className="h-8 min-w-0 flex-1 sm:w-44 sm:flex-none" aria-label="Sätt rättslig grund på valda" data-testid="bulk-legal">
               <SelectValue placeholder="Rättslig grund" />
             </SelectTrigger>
             <SelectContent>
@@ -406,9 +410,9 @@ export function CrmDashboard() {
               ))}
             </SelectContent>
           </Select>
-          <div className="ml-auto flex items-center gap-2">
-            <Button size="sm" onClick={() => setOutreach(selectedIds)} data-testid="bulk-outreach">
-              <Mail /> Förhandsgranska &amp; schemalägg utskick
+          <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
+            <Button size="sm" className="flex-1 sm:flex-none" onClick={() => setOutreach(selectedIds)} data-testid="bulk-outreach">
+              <Mail /> <span className="sm:hidden">Granska &amp; schemalägg</span><span className="hidden sm:inline">Förhandsgranska &amp; schemalägg utskick</span>
             </Button>
             <Button size="icon-sm" variant="ghost" aria-label="Avmarkera alla" onClick={() => setSelected(new Set())}>
               <X />
@@ -542,14 +546,14 @@ function Skeleton() {
   )
 }
 
-function Kpi({ icon: Icon, label, value, of, accent }: { icon: typeof Users; label: string; value: number; of?: number; accent?: boolean }) {
+function Kpi({ icon: Icon, label, value, of, accent, className }: { icon: typeof Users; label: string; value: number; of?: number; accent?: boolean; className?: string }) {
   return (
-    <div className={cn("rounded-2xl border bg-card p-4 shadow-card", accent ? "border-primary/30" : "border-border/70")}>
-      <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-        <Icon className="size-3.5 text-primary" aria-hidden /> {label}
+    <div className={cn("rounded-2xl border bg-card p-3 shadow-card sm:p-4", accent ? "border-primary/30" : "border-border/70", className)}>
+      <p className="flex items-center gap-1.5 truncate text-xs font-medium text-muted-foreground">
+        <Icon className="size-3.5 shrink-0 text-primary" aria-hidden /> <span className="truncate">{label}</span>
       </p>
-      <p className="mt-2 flex items-baseline gap-2">
-        <AnimatedNumber value={value} className={cn("text-3xl font-bold tracking-tight tabular", accent && "text-primary")} />
+      <p className="mt-1.5 flex items-baseline gap-2 sm:mt-2">
+        <AnimatedNumber value={value} className={cn("text-2xl font-bold tracking-tight tabular sm:text-3xl", accent && "text-primary")} />
         {of !== undefined && of > 0 && <span className="text-xs text-muted-foreground tabular">{Math.round((value / of) * 100)} %</span>}
       </p>
     </div>
@@ -563,7 +567,7 @@ function Chip({ active, onClick, children, testId }: { active: boolean; onClick:
       aria-pressed={active}
       onClick={onClick}
       data-testid={testId}
-      className={cn("flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-[background-color,border-color,color,scale] duration-200 active:scale-95", active ? "border-primary bg-primary/10 text-primary" : "border-border/70 text-muted-foreground hover:text-foreground")}
+      className={cn("flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-medium transition-[background-color,border-color,color,scale] duration-200 active:scale-95", active ? "border-primary bg-primary/10 text-primary" : "border-border/70 text-muted-foreground hover:text-foreground")}
     >
       {children}
     </button>
@@ -575,7 +579,32 @@ const Count = ({ n }: { n: number }) => <span className="text-xs tabular opacity
 function LeadTable({ leads, selected, onToggle, allSelected, onToggleAll, onOpen, onEnrich, empty }: { leads: Lead[]; selected: Set<string>; onToggle: (id: string) => void; allSelected: boolean; onToggleAll: () => void; onOpen: (id: string) => void; onEnrich?: (id: string) => void; empty: React.ReactNode }) {
   if (leads.length === 0) return <>{empty}</>
   return (
-    <div className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-card">
+    <>
+    {/* Telefon: ett kort per lead i stället för en tabell som måste scrollas i sidled. */}
+    <ul className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/70 bg-card shadow-card sm:hidden" data-testid="lead-cards">
+      <li className="flex items-center gap-3 px-4 py-2.5 text-xs text-muted-foreground">
+        <Checkbox checked={allSelected} onCheckedChange={onToggleAll} aria-label="Markera alla som visas" />
+        {leads.length} leads
+      </li>
+      {leads.map((l) => (
+        <li key={l.id} data-testid="lead-card" data-selected={selected.has(l.id) || undefined} className={cn("flex items-start gap-3 px-4 py-3", selected.has(l.id) && "bg-primary/[0.06]")}>
+          <Checkbox className="mt-1" checked={selected.has(l.id)} onCheckedChange={() => onToggle(l.id)} aria-label={`Markera ${l.name}`} />
+          <button type="button" className="min-w-0 flex-1 space-y-1.5 text-left outline-none" onClick={() => onOpen(l.id)}>
+            <span className="flex items-center justify-between gap-2">
+              <span className="truncate font-medium">{l.name}</span>
+              <ScoreBadge score={l.score} className="shrink-0" />
+            </span>
+            <span className="block truncate text-xs text-muted-foreground">{[l.title, l.gym, l.city].filter(Boolean).join(" · ") || "–"}</span>
+            <span className="flex flex-wrap items-center gap-1.5">
+              <StatusBadge status={l.status} />
+              <CompanyTypeBadge lead={l} />
+              {l.email && l.emailVerified === true && <ShieldCheck className="size-3.5 text-primary" aria-label="Domänen tar emot e-post" />}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+    <div className="hidden overflow-hidden rounded-2xl border border-border/70 bg-card shadow-card sm:block">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] text-sm" data-testid="lead-table">
           <thead>
@@ -656,6 +685,7 @@ function LeadTable({ leads, selected, onToggle, allSelected, onToggleAll, onOpen
         </table>
       </div>
     </div>
+    </>
   )
 }
 

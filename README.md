@@ -585,6 +585,15 @@ Varukorgen och köpdialogen visar *Serviceavgift (5 %)* eller *Serviceavgift (10
 - **Kontroll före inloggning:** appen kontrollerar igen innan webbläsaren öppnas, och visar annars ett vänligt fel med hänvisning till e-post och lösenord.
 - **Ingen uppkoppling:** går inställningarna inte att läsa visas båda knapparna som förut.
 
+## Nytt i v87: budgetmätare för 2027 och CRM:et i telefonen
+
+- **Budgetmätaren** (under nyckeltalen i CRM:et): två staplar för innevarande månad – intäkter mot månadens mål (med ett streck för var vi bör vara i dag) och kostnader mot månadens tak – plus resultatet hittills i år mot planen. Grönt = i fas, gult = nära, rött = efter/över.
+- **Planen** (`src/lib/crm/budget.ts`): mål 370 000 kr exkl. moms längs en S-kurva (700 kr i januari → 73 400 kr i december). Kostnadstak 333 000 kr (90 %), per månad 15 000 kr i grundkostnader + ~41 % av månadens mål, så att marknadsföring och sälj växer med intäkterna. Kassabehov som mest 63 100 kr (juni); planerat resultat +37 000 kr.
+- **Kostnader** loggas under *Plan & kostnader* (belopp exkl. moms, kategori, datum, notering). Intäkterna hämtas automatiskt ur `revenue_events` (Coaviras del exkl. moms, utan återbetalningar och sandlåda).
+- **Telefonvyn:** inget sticker ut i sidled, leads visas som kort i stället för en bred tabell, *Lägg till leads* har fälten i en kolumn och flikarna i två rader (de låg tidigare ovanpå varandra), filtren delar på en rad, vyknapparna fyller bredden och segmenten scrollar i sidled. Datorvyn är oförändrad.
+
+**Migration:** `supabase/migrations/20261209000000_v87_budget.sql` · **Tester:** `supabase/tests/rls_v87.test.sql`, `e2e/budget.unit.ts`, `e2e/v87-budget-mobil.test.mjs`
+
 ## Nytt i v86: samma möte en gång och 📅 notis när ett möte läggs in i kalendern
 
 - **Inga dubbletter i rapporterna:** ett möte som både ligger i Google Kalender och är bokat med *Boka samtal* i CRM:et visas en gång – som CRM-samtalet. CRM:et gäller (leadens namn, vem som bokade, uteblev); kalendern bidrar med videolänk och plats. Matchning: start inom 15 minuter och samma persons kalender eller leadens namn i titeln (`src/lib/slack/merge.ts`).

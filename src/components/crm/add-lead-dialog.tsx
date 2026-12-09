@@ -145,11 +145,11 @@ export function AddLeadDialog({
   }
 
   const fields = (
-    <div className="grid grid-cols-2 gap-3">
-      <Field label="Namn" htmlFor="al-name" className="col-span-2">
+    <div className="grid grid-cols-1 gap-x-3 gap-y-4 sm:grid-cols-2">
+      <Field label="Namn" htmlFor="al-name" className="sm:col-span-2">
         <Input id="al-name" value={form.name} onChange={set("name")} maxLength={160} />
       </Field>
-      <Field label="Segment" className="col-span-2">
+      <Field label="Segment" className="sm:col-span-2">
         <Select value={segment} onValueChange={(v) => setSegment(v as Segment)}>
           <SelectTrigger className="w-full" aria-label="Segment">
             <SelectValue />
@@ -163,7 +163,7 @@ export function AddLeadDialog({
           </SelectContent>
         </Select>
       </Field>
-      <Field label="E-post" htmlFor="al-email" className="col-span-2">
+      <Field label="E-post" htmlFor="al-email" className="sm:col-span-2">
         <Input id="al-email" type="email" value={form.email} onChange={set("email")} list="al-emails" />
         {enriched && enriched.found.emails.length > 1 && (
           <datalist id="al-emails">
@@ -196,7 +196,7 @@ export function AddLeadDialog({
       <Field label="Webbplats" htmlFor="al-web">
         <Input id="al-web" value={form.websiteUrl} onChange={set("websiteUrl")} placeholder="https://…" />
       </Field>
-      <Field label="Specialiseringar" htmlFor="al-spec" className="col-span-2">
+      <Field label="Specialiseringar" htmlFor="al-spec" className="sm:col-span-2">
         <Input id="al-spec" value={form.specialties} onChange={set("specialties")} placeholder="Styrka, Rehab" />
       </Field>
     </div>
@@ -210,13 +210,13 @@ export function AddLeadDialog({
         onOpenChange(o)
       }}
     >
-      <DialogContent className="max-h-[92svh] overflow-y-auto sm:max-w-xl" data-testid="add-lead">
+      <DialogContent className="max-h-[92svh] overflow-x-hidden overflow-y-auto sm:max-w-xl" data-testid="add-lead">
         <DialogHeader>
           <DialogTitle>Lägg till leads</DialogTitle>
           <DialogDescription>Bara publika uppgifter som personen själv lagt ut för kontakt i sin yrkesroll.</DialogDescription>
         </DialogHeader>
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="grid h-auto w-full grid-cols-3 gap-1 group-data-[orientation=horizontal]/tabs:h-auto sm:grid-cols-5 [&>button]:h-9">
             <TabsTrigger value="url">
               <Globe /> Webbsida
             </TabsTrigger>
@@ -236,7 +236,7 @@ export function AddLeadDialog({
 
           <TabsContent value="url" className="space-y-4 pt-2">
             <form
-              className="flex gap-2"
+              className="flex flex-col gap-2 sm:flex-row"
               onSubmit={(e) => {
                 e.preventDefault()
                 void enrich(url)
@@ -340,8 +340,8 @@ export function AddLeadDialog({
               </p>
             ) : (
               <>
-                <form onSubmit={search} className="grid grid-cols-2 gap-3">
-                  <Field label="Segment" className="col-span-2">
+                <form onSubmit={search} className="grid grid-cols-1 gap-x-3 gap-y-4 sm:grid-cols-2">
+                  <Field label="Segment" className="sm:col-span-2">
                     <Select value={query.segment} onValueChange={(v) => setQuery((q) => ({ ...q, segment: v as Segment }))}>
                       <SelectTrigger className="w-full" aria-label="Segment att söka i">
                         <SelectValue />
@@ -356,7 +356,7 @@ export function AddLeadDialog({
                     </Select>
                   </Field>
                   {query.segment === "gym_chain" && (
-                    <Field label="Gymkedja" className="col-span-2">
+                    <Field label="Gymkedja" className="sm:col-span-2">
                       <Select value={query.gym} onValueChange={(v) => setQuery((q) => ({ ...q, gym: v }))}>
                         <SelectTrigger className="w-full" aria-label="Gymkedja">
                           <SelectValue />
@@ -382,7 +382,7 @@ export function AddLeadDialog({
                       ))}
                     </datalist>
                   </Field>
-                  <Button type="submit" className="col-span-2" disabled={busy} data-testid="search-go">
+                  <Button type="submit" className="sm:col-span-2" disabled={busy} data-testid="search-go">
                     <Search /> {busy ? "Söker …" : "Sök prospekts"}
                   </Button>
                 </form>
