@@ -5,7 +5,7 @@ import { contactLinks, extractContacts } from "@/lib/crm/extract"
 import { FetchError, fetchPublicPage } from "@/lib/crm/fetch-public"
 import { hashtagInput, profilesInput, profileToCandidate } from "@/lib/crm/instagram"
 import { hasMx } from "@/lib/crm/mx"
-import type { PendingCandidate, ProspectConfig, ProspectJob, ProspectState } from "@/lib/crm/prospect-types"
+import { followersInRange, type PendingCandidate, type ProspectConfig, type ProspectJob, type ProspectState } from "@/lib/crm/prospect-types"
 import { emailVerdict } from "@/lib/crm/quality"
 import { scoreLead } from "@/lib/crm/score"
 import { emailHash, type CrmStore } from "@/lib/crm/store"
@@ -146,7 +146,7 @@ async function qualify(store: CrmStore, job: ProspectJob, c: PendingCandidate, d
 }
 
 /** Sålla en hämtad profil: bara riktiga PT:er i Sverige, inte privata, inte redan i CRM:et. */
-function screen(state: ProspectState, item: Record<string, unknown>, existing: Set<string>) {
+function screen(state: ProspectState, item: Record<string, unknown>, existing: Set<string>, config: Pick<ProspectConfig, "minFollowers" | "maxFollowers"> = {}) {
   const c = profileToCandidate(item)
   if (!c) return reject(state, "Profilen kunde inte läsas")
   state.stats.checked++
@@ -156,6 +156,8 @@ function screen(state: ProspectState, item: Record<string, unknown>, existing: S
   if (existing.has(instagramKey(c.handle)!)) return reject(state, "Finns redan i CRM:et")
   if (!c.isTrainer) return reject(state, "Inte en personlig tränare")
   if (!c.isSwedish) return reject(state, "Inte i Sverige")
+  // v91: bara konton i rätt storlek (t.ex. 100–5 000 följare) – inte stora profiler.
+  if (!followersInRange(c.followers, config)) return reject(state, "Utanför följarintervallet")
   if (!c.lead.email && !c.lead.websiteUrl) return reject(state, "Ingen e-post eller webbplats")
   state.pending.push({
     handle: c.handle,
@@ -215,7 +217,7 @@ export async function stepJob(store: CrmStore, jobId: string): Promise<ProspectJ
           log(state, `#${finished.label}: ${added} nya konton att granska.`)
         } else {
           const before = state.pending.length
-          for (const item of await getItems(run.datasetId, PROFILES_PER_RUN)) screen(state, item, existing)
+          for (const item of await getItems(run.datasetId, PROFILES_PER_RUN)) screen(state, item, existing, job.config)
           log(state, `Granskade ${finished.label}: ${state.pending.length - before} klarade första sållningen.`)
         }
         continue

@@ -15,6 +15,17 @@ export interface ProspectConfig {
   cities: string[]
   /** Högst så här många profiler hämtas från Apify (kostnadstak). */
   maxProfiles: number
+  /** v91: följarintervall (Instagram). Saknas = ingen gräns (äldre jobb). */
+  minFollowers?: number
+  maxFollowers?: number
+}
+
+/** v91: står följarantalet inom jobbets intervall? Okänt antal släpps igenom. */
+export function followersInRange(followers: number | null | undefined, config: Pick<ProspectConfig, "minFollowers" | "maxFollowers">): boolean {
+  if (followers === null || followers === undefined) return true
+  if (config.minFollowers !== undefined && followers < config.minFollowers) return false
+  if (config.maxFollowers !== undefined && followers > config.maxFollowers) return false
+  return true
 }
 
 export const DEFAULT_HASHTAGS = [
@@ -32,7 +43,7 @@ export const DEFAULT_HASHTAGS = [
   "ptlivet",
 ]
 
-export const DEFAULT_CONFIG: ProspectConfig = { target: 15, minScore: 50, hashtags: DEFAULT_HASHTAGS, seeds: [], cities: [], maxProfiles: 300 }
+export const DEFAULT_CONFIG: ProspectConfig = { target: 15, minScore: 50, hashtags: DEFAULT_HASHTAGS, seeds: [], cities: [], maxProfiles: 300, minFollowers: 100, maxFollowers: 5000 }
 
 export interface ProspectFound {
   leadId: string

@@ -33,6 +33,8 @@ await p.waitForSelector("[data-testid=prospect-form]")
 check(/info@, kontakt@ eller hej@/.test(await p.locator("[data-testid=prospect-form]").innerText()), "kraven visas innan jobbet startas")
 await p.fill("[data-testid=prospect-target]", "3")
 await p.fill("#pr-tags", "ptsverige onlinecoach")
+await p.fill("[data-testid=prospect-max-followers]", "") // v91: ingen övre gräns här (Karin har 41 000 följare); intervallet testas i crm.unit.ts
+check(await p.inputValue("[data-testid=prospect-min-followers]") === "100", "v91: följare från 100 som standard")
 await p.click("[data-testid=prospect-start]")
 await p.waitForSelector("[data-testid=prospect-job]")
 check((await api("prospect.start", { config: { target: 1 } })).status === 409, "bara ett jobb åt gången")
@@ -43,6 +45,7 @@ ok("jobbet syns överst i CRM:et medan det pågår")
 // ------------------------------------------- vänta tills målet är nått ---
 await p.waitForSelector("[data-testid=prospect-banner][data-status=done]", { timeout: 240000 })
 const job = (await api("prospect.list")).jobs[0]
+check(job.config.minFollowers === 100 && job.config.maxFollowers === undefined, "v91: tomt \"Följare till\" = ingen övre gräns, \"från\" blir 100", job.config)
 const found = job.state.found.map((f) => f.handle).sort()
 check(JSON.stringify(found) === JSON.stringify(["elin.pt", "jonas.pt", "karin.coach"]), "exakt de tre riktiga svenska PT:erna blev leads", found)
 const r = job.state.stats.rejected

@@ -6,6 +6,7 @@ import { blockersFor, DEFAULT_QUEUE, nextWindowStart, planSchedule, stockholmDay
 import { scoreLead } from "@/lib/crm/score"
 import { DEFAULT_TEMPLATES, emailHtml, footerText, renderTemplate, variablesFor } from "@/lib/crm/templates"
 import { websiteKey, type Lead } from "@/lib/crm/types"
+import { DEFAULT_CONFIG, followersInRange } from "@/lib/crm/prospect-types"
 
 let failed = 0
 const check = (ok: boolean, name: string, detail?: unknown) => {
@@ -107,6 +108,14 @@ check(csv.leads[0].name === "Elin Söderberg" && csv.leads[0].email === "elin@el
 check(csv.leads[1].instagram === "amir_pt" && csv.leads[1].name === "Amir" && csv.columns.length === 8, "CSV: okända kolumner hoppas över", csv.columns)
 check(normalizeInstagram("@a b") === null && normalizeUrl("javascript:alert(1)") === null && normalizeUrl("ftp://x.se") === null, "ogiltiga Instagram-namn och adresser avvisas")
 check(websiteKey("HTTPS://www.ElinPT.se/?utm=1#x") === "elinpt.se" && websiteKey("http://elinpt.se/kontakt/") === "elinpt.se/kontakt", "dubblettnyckel för webbadress = samma regler som databasen")
+
+// ------------------------------------------------ v91 följarintervall ---
+const fr = { minFollowers: 100, maxFollowers: 5000 }
+check(followersInRange(100, fr) && followersInRange(5000, fr) && followersInRange(1200, fr), "följare: gränserna ingår")
+check(!followersInRange(99, fr) && !followersInRange(5001, fr) && !followersInRange(48_000, fr), "följare: utanför intervallet sållas bort")
+check(followersInRange(null, fr) && followersInRange(undefined, fr), "följare: okänt antal släpps igenom")
+check(followersInRange(250_000, {}) && followersInRange(3, {}), "följare: äldre jobb utan gräns påverkas inte")
+check(DEFAULT_CONFIG.minFollowers === 100 && DEFAULT_CONFIG.maxFollowers === 5000, "följare: standard 100–5 000")
 
 console.log(failed ? `\n${failed} FEL` : "\nalla CRM-enhetstester gick igenom")
 process.exit(failed ? 1 : 0)

@@ -106,7 +106,7 @@ export function ProspectBanner({ job, onOpen }: { job: ProspectJob; onOpen: () =
 
 /** Starta ett jobb, eller följ det pågående: hittade leads, bortsorterade per skäl och logg. */
 export function ProspectDialog({ open, onOpenChange, enabled, job, setJob, onOpenLead }: { open: boolean; onOpenChange: (o: boolean) => void; enabled: boolean; job: ProspectJob | null; setJob: (job: ProspectJob | null) => void; onOpenLead: (id: string) => void }) {
-  const [form, setForm] = React.useState({ target: String(DEFAULT_CONFIG.target), minScore: String(DEFAULT_CONFIG.minScore), hashtags: DEFAULT_CONFIG.hashtags.join(" "), seeds: "", maxProfiles: String(DEFAULT_CONFIG.maxProfiles) })
+  const [form, setForm] = React.useState({ target: String(DEFAULT_CONFIG.target), minScore: String(DEFAULT_CONFIG.minScore), hashtags: DEFAULT_CONFIG.hashtags.join(" "), seeds: "", maxProfiles: String(DEFAULT_CONFIG.maxProfiles), minFollowers: String(DEFAULT_CONFIG.minFollowers ?? ""), maxFollowers: String(DEFAULT_CONFIG.maxFollowers ?? "") })
   const [cities, setCities] = React.useState<string[]>([])
   const [busy, setBusy] = React.useState(false)
   const [showForm, setShowForm] = React.useState(false)
@@ -116,13 +116,20 @@ export function ProspectDialog({ open, onOpenChange, enabled, job, setJob, onOpe
     const hashtags = form.hashtags.split(/[\s,]+/).map(parseHashtag).filter((t): t is string => Boolean(t))
     const seeds = parseHandles(form.seeds).handles
     if (!hashtags.length && !seeds.length) return void toast.error("Ange minst en hashtag eller ett känt PT-konto")
-    const config: Partial<ProspectConfig> = {
+    // v91: följarintervall – tomt fält = ingen gräns åt det hållet.
+    const minF = form.minFollowers.trim() === "" ? undefined : Math.max(0, Math.round(Number(form.minFollowers) || 0))
+    const maxF = form.maxFollowers.trim() === "" ? undefined : Math.max(1, Math.round(Number(form.maxFollowers) || 1))
+    if (minF !== undefined && maxF !== undefined && minF > maxF) return void toast.error("Följare från kan inte vara större än till")
+    // null = ingen gräns (servern fyller annars i standardvärdet)
+    const config: Omit<Partial<ProspectConfig>, "minFollowers" | "maxFollowers"> & { minFollowers: number | null; maxFollowers: number | null } = {
       target: Math.max(1, Math.min(50, Number(form.target) || 15)),
       minScore: Math.max(1, Math.min(100, Number(form.minScore) || 50)),
       hashtags: hashtags.length ? hashtags : ["personligtränare"],
       seeds,
       cities,
       maxProfiles: Math.max(25, Math.min(1000, Number(form.maxProfiles) || 300)),
+      minFollowers: minF ?? null,
+      maxFollowers: maxF ?? null,
     }
     setBusy(true)
     try {
@@ -164,7 +171,7 @@ export function ProspectDialog({ open, onOpenChange, enabled, job, setJob, onOpe
         ) : (
           <div className="space-y-4" data-testid="prospect-form">
             <ul className="grid gap-1.5 rounded-xl bg-muted/40 p-3 text-xs text-muted-foreground sm:grid-cols-2">
-              {["Riktig personlig tränare – inte kennel, salong, butik eller en gymkedjas eget konto", "I Sverige (ort, .se, +46 eller svensk text)", "Direkt e-postadress med personens namn – aldrig info@, kontakt@ eller hej@", "E-postdomänen tar emot post (MX) och adressen är inte avregistrerad", "Inte privat och inte redan i CRM:et", "Lead Score minst det du anger"].map((t) => (
+              {["Riktig personlig tränare – inte kennel, salong, butik eller en gymkedjas eget konto", "I Sverige (ort, .se, +46 eller svensk text)", "Direkt e-postadress med personens namn – aldrig info@, kontakt@ eller hej@", "E-postdomänen tar emot post (MX) och adressen är inte avregistrerad", "Inte privat och inte redan i CRM:et", "Inom följarintervallet (t.ex. 100–5 000)", "Lead Score minst det du anger"].map((t) => (
                 <li key={t} className="flex gap-1.5">
                   <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-primary" /> {t}
                 </li>
@@ -179,6 +186,14 @@ export function ProspectDialog({ open, onOpenChange, enabled, job, setJob, onOpe
               </Field>
               <Field label="Högst profiler (kostnad)" htmlFor="pr-max">
                 <Input id="pr-max" type="number" min={25} max={1000} step={25} value={form.maxProfiles} onChange={(e) => setForm((f) => ({ ...f, maxProfiles: e.target.value }))} />
+              </Field>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Följare från" htmlFor="pr-fmin" hint="Tomt = ingen nedre gräns">
+                <Input id="pr-fmin" type="number" min={0} step={100} value={form.minFollowers} onChange={(e) => setForm((f) => ({ ...f, minFollowers: e.target.value }))} data-testid="prospect-min-followers" />
+              </Field>
+              <Field label="Följare till" htmlFor="pr-fmax" hint="Tomt = ingen övre gräns">
+                <Input id="pr-fmax" type="number" min={1} step={500} value={form.maxFollowers} onChange={(e) => setForm((f) => ({ ...f, maxFollowers: e.target.value }))} data-testid="prospect-max-followers" />
               </Field>
             </div>
             <Field label="Hashtaggar att leta i" htmlFor="pr-tags" hint="Svenska PT-hashtaggar ger bäst träffar. Mellanslag mellan.">

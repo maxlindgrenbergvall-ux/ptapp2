@@ -585,6 +585,13 @@ Varukorgen och köpdialogen visar *Serviceavgift (5 %)* eller *Serviceavgift (10
 - **Kontroll före inloggning:** appen kontrollerar igen innan webbläsaren öppnas, och visar annars ett vänligt fel med hänvisning till e-post och lösenord.
 - **Ingen uppkoppling:** går inställningarna inte att läsa visas båda knapparna som förut.
 
+## Nytt i v91: följarintervall i "Hitta PT:er automatiskt"
+
+- **Följare från/till:** prospekteringen sparar bara konton inom intervallet. Standard är 100–5 000 följare, så stora konton och influencers sorteras bort och syns som *Utanför följarintervallet* bland skälen. Ett tomt fält betyder ingen gräns åt det hållet. Konton där Instagram inte visar antalet släpps igenom.
+- Filtret körs på profiler som redan hämtats, så det sänker inte Apify-kostnaden per profil. Det ser bara till att leadsen har rätt storlek.
+
+**Migration:** ingen (inställningen sparas i jobbets befintliga jsonb-konfiguration) · **Tester:** `e2e/crm.unit.ts`, `e2e/v50-prospektering.test.mjs`
+
 ## Nytt i v90: "Mailat" i CRM:et och vem som skrev en anteckning
 
 - **Mailat:** ny snabbknapp bredvid *DM skickat* för mejl som skickats utanför CRM:et (t.ex. från den egna inkorgen). Leaden blir *Kontaktad*, kanalen sätts till e-post och den räknas som kontaktad i statistiken. Köade mejl pausas inte. Snabbknapparna ligger nu fyra per rad.

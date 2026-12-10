@@ -8,7 +8,7 @@ import { FetchError } from "@/lib/crm/fetch-public"
 import { queueConfig, runQueue, senderConfigured } from "@/lib/crm/queue"
 import { searchCandidates, searchConfigured } from "@/lib/crm/search"
 import { initialState, stepJob } from "@/lib/crm/prospect"
-import { DEFAULT_CONFIG } from "@/lib/crm/prospect-types"
+import { DEFAULT_CONFIG, type ProspectConfig } from "@/lib/crm/prospect-types"
 import { hashtagInput, MAX_HASHTAG_POSTS, MAX_PROFILES_PER_RUN, ownersFromPosts, profileToCandidate, profilesInput } from "@/lib/crm/instagram"
 import { buildOutreach, verifyEmail } from "@/lib/crm/service"
 import { emailHash } from "@/lib/crm/store"
@@ -188,6 +188,8 @@ const body = z.discriminatedUnion("action", [
         seeds: z.array(z.string().regex(/^[A-Za-z0-9._]{1,30}$/)).max(50),
         cities: z.array(z.enum(CITIES)).max(20),
         maxProfiles: z.number().int().min(25).max(1000),
+        minFollowers: z.number().int().min(0).max(10_000_000).nullable(), // null = ingen undre gräns
+        maxFollowers: z.number().int().min(1).max(10_000_000).nullable(), // null = ingen övre gräns
       })
       .partial()
       .strict(),
@@ -459,7 +461,12 @@ export async function POST(request: Request) {
       case "prospect.start": {
         if (!apifyConfigured()) return bad("Instagram är inte konfigurerat (APIFY_TOKEN saknas på servern).", 503)
         if ((await store.listJobs(20)).some((j) => j.status === "running")) return bad("Ett jobb pågår redan – stoppa det eller vänta tills det är klart.", 409)
-        const config = { ...DEFAULT_CONFIG, ...input.config }
+        const { minFollowers, maxFollowers, ...rest } = input.config
+        const config: ProspectConfig = { ...DEFAULT_CONFIG, ...rest }
+        // v91: saknas = standard (100–5 000), null = ingen gräns.
+        if (minFollowers !== undefined) config.minFollowers = minFollowers ?? undefined
+        if (maxFollowers !== undefined) config.maxFollowers = maxFollowers ?? undefined
+        if (config.minFollowers !== undefined && config.maxFollowers !== undefined && config.minFollowers > config.maxFollowers) return bad("Följare från kan inte vara större än till.")
         const existing = (await store.listLeads()).map((l) => l.instagram).filter((h): h is string => Boolean(h))
         return NextResponse.json({ job: await store.createJob(config, initialState(config, existing)) })
       }
