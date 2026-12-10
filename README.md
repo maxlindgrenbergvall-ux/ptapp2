@@ -585,6 +585,15 @@ Varukorgen och köpdialogen visar *Serviceavgift (5 %)* eller *Serviceavgift (10
 - **Kontroll före inloggning:** appen kontrollerar igen innan webbläsaren öppnas, och visar annars ett vänligt fel med hänvisning till e-post och lösenord.
 - **Ingen uppkoppling:** går inställningarna inte att läsa visas båda knapparna som förut.
 
+## Nytt i v92: mötesnotiserna i Slack missas inte längre
+
+- **Bokat i CRM:et → notis direkt:** när ett samtal bokas med *Boka samtal* (eller mötestiden ändras på leaden) skickar Coavira Möten "📅 Möte bokat i CRM:et" i `#möten` direkt, utan att vänta på mötesboten. Notisen visar leaden, tiden, vem som bokade och en knapp till CRM:et. Gäller alla framtida tider (upp till 180 dagar fram).
+- **Kalendermöten missas inte:** GitHub kör den schemalagda mötesboten bara några gånger per dygn, inte var 10:e minut. Boten tittade bara 3 timmar bakåt, så möten som lades in mellan två körningar försvann. Nu tittar den 2 dygn bakåt.
+- **Ett möte = en notis:** ett möte som både bokats i CRM:et och ligger i kalendern ger bara en notis, oavsett vilken som kom först.
+- `SLACK_CALENDAR_PINGS=off` stänger av båda notiserna.
+
+**Migration:** ingen · **Tester:** `e2e/slack.unit.ts`, `e2e/v85-slack.test.mjs`
+
 ## Nytt i v91: följarintervall i "Hitta PT:er automatiskt"
 
 - **Följare från/till:** prospekteringen sparar bara konton inom intervallet. Standard är 100–5 000 följare, så stora konton och influencers sorteras bort och syns som *Utanför följarintervallet* bland skälen. Ett tomt fält betyder ingen gräns åt det hållet. Konton där Instagram inte visar antalet släpps igenom.

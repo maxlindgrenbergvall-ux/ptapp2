@@ -4,7 +4,8 @@ import { crmUrl, isCrmDeployment } from "@/lib/deployment"
 import { safeEqual } from "@/lib/slack/auth"
 import { loadCrmMeetings, loadMeetings, releaseDevlog } from "@/lib/slack/data"
 import { calendarIds, fetchCalendarMeetings } from "@/lib/slack/google-calendar"
-import { bookingDiagnosis, bookingMessage, bookingsToAnnounce } from "@/lib/slack/merge"
+import { announceCrmBooking, calendarPingsOff } from "@/lib/slack/announce"
+import { bookingDiagnosis, bookingMessage, bookingsToAnnounce, calendarBookingKey, crmBookingKey } from "@/lib/slack/merge"
 import { renderOutbox, testMessage } from "@/lib/slack/messages"
 import { meetingPeople, ownerNames } from "@/lib/slack/people"
 import { buildReport } from "@/lib/slack/run-report"
@@ -40,8 +41,12 @@ const MAX_ATTEMPTS = 5
 
 /** Poster som inte längre är aktuella skickas inte (t.ex. när en bot slås på i efterhand). */
 const STALE_MS: Record<string, number> = { rendered: REPORT_WINDOW_HOURS * 3_600_000, calendar_booked: REPORT_WINDOW_HOURS * 3_600_000 }
-/** v86: händelser som lagts in i kalendern så här långt bakåt ger en notis (täcker missade körningar). */
-const BOOKING_LOOKBACK_MS = 3 * 3_600_000
+/**
+ * v86: händelser som lagts in i kalendern så här långt bakåt ger en notis (täcker missade körningar).
+ * v92: 2 dygn i stället för 3 timmar – GitHub kör schemat bara några gånger per dygn, så
+ * möten som lades in mellan två körningar missades. Varje möte annonseras ändå en gång (kön).
+ */
+const BOOKING_LOOKBACK_MS = 48 * 3_600_000
 /** …och som börjar inom så här lång tid. */
 const BOOKING_AHEAD_MS = 180 * 86_400_000
 /** ?booking=latest letar så här långt bakåt. */
@@ -116,7 +121,7 @@ export async function GET(request: NextRequest) {
   // 2. v86: notis när ett kundmöte läggs in i kalendern.
   /** Kundmöten som nyligen lagts in i kalendern (var och en postas bara en gång). */
   let bookings = 0
-  if ((bots as readonly Bot[]).includes("meetings") && calendarIds().length && process.env.SLACK_CALENDAR_PINGS?.trim().toLowerCase() !== "off") {
+  if ((bots as readonly Bot[]).includes("meetings") && calendarIds().length && !calendarPingsOff()) {
     const until = new Date(now.getTime() + BOOKING_AHEAD_MS)
     const since = new Date(now.getTime() - BOOKING_LOOKBACK_MS)
     try {
@@ -128,17 +133,34 @@ export async function GET(request: NextRequest) {
         const crm = await loadCrmMeetings(db, new Date(now.getTime() - 86_400_000), until)
         if (crm.error) errors.push(crm.error)
         const people = meetingPeople()
-        for (const { meeting, lead } of bookingsToAnnounce(cal.meetings, crm.meetings, now, BOOKING_LOOKBACK_MS)) {
-          const message = bookingMessage({ meeting, lead, who: ownerNames(meeting.owners, people), crmBase })
-          const { error } = await db.rpc("slack_enqueue", { p_bot: "meetings", p_kind: "calendar_booked", p_key: `gcal_booked:${meeting.uid ?? meeting.id}`, p_payload: message })
+        const found = bookingsToAnnounce(cal.meetings, crm.meetings, now, BOOKING_LOOKBACK_MS)
+        // v92: ett möte som hör till en lead har samma nyckel som notisen från CRM:et ("Boka samtal"),
+        // och ett möte som redan annonserats (även under den gamla nyckeln) annonseras inte igen.
+        const keysOf = (f: (typeof found)[number]) => (f.lead ? [crmBookingKey(f.lead), calendarBookingKey(f.meeting)] : [calendarBookingKey(f.meeting)])
+        const { data: done, error: dErr } = found.length ? await db.from("slack_outbox").select("dedupe_key").in("dedupe_key", found.flatMap(keysOf)) : { data: [], error: null }
+        if (dErr) errors.push(`kö: ${dErr.message}`)
+        const announced = new Set(((done ?? []) as { dedupe_key: string }[]).map((r) => r.dedupe_key))
+        for (const f of dErr ? [] : found) {
+          const keys = keysOf(f)
+          if (keys.some((k) => announced.has(k))) continue
+          const message = bookingMessage({ meeting: f.meeting, lead: f.lead, who: ownerNames(f.meeting.owners, people), crmBase })
+          const { error } = await db.rpc("slack_enqueue", { p_bot: "meetings", p_kind: "calendar_booked", p_key: keys[0], p_payload: message })
           if (error) errors.push(`kö: ${error.message}`)
-          else bookings++
+          else {
+            bookings++
+            keys.forEach((k) => announced.add(k))
+          }
         }
       }
     } catch (e) {
       errors.push(`kalender: ${e instanceof Error ? e.message : String(e)}`)
     }
   }
+
+  // v92: testerna kan prova CRM-notisen (samma som "Boka samtal" gör), aldrig i produktion.
+  const crmTest = process.env.SLACK_WEBHOOK_ALLOW_LOCAL === "1" ? request.nextUrl.searchParams.get("crm_booking") : null
+  const crmBooking = crmTest ? await announceCrmBooking(db, crmTest, { now, crmBase }) : undefined
+  if (crmBooking?.error) errors.push(crmBooking.error)
 
   // ?booking=latest (Run workflow → "Testa kalendernotisen"): senaste kundmötet, direkt.
   let bookingTest: { result: "sent" | "none" | "no_webhook" | "no_calendar" | "failed"; diagnosis?: ReturnType<typeof bookingDiagnosis> } | undefined
@@ -245,5 +267,6 @@ export async function GET(request: NextRequest) {
     ...(forced ? { report: forcedResult } : {}),
     ...(test ? { test, meetings } : {}),
     ...(bookingTest ? { booking: bookingTest } : {}),
+    ...(crmBooking ? { crmBooking: crmBooking.result } : {}),
   })
 }

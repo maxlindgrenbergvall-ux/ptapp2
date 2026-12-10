@@ -4,7 +4,7 @@ import { createVerify, generateKeyPairSync } from "node:crypto"
 
 import { safeEqual } from "@/lib/slack/auth"
 import { calendarIds, eventToMeeting, parseServiceAccount, serviceAccountJwt, subjectFor } from "@/lib/slack/google-calendar"
-import { bookingDiagnosis, bookingMessage, bookingsToAnnounce, mentionsName, mergeMeetings, sameMeeting } from "@/lib/slack/merge"
+import { bookingDiagnosis, bookingMessage, bookingsToAnnounce, calendarBookingKey, crmBookingKey, mentionsName, mergeMeetings, sameMeeting } from "@/lib/slack/merge"
 import { esc, renderOutbox, swedishTime, swedishWhen, testMessage, type Meeting } from "@/lib/slack/messages"
 import { meetingPeople, ownerNames, possessive } from "@/lib/slack/people"
 import {
@@ -304,6 +304,9 @@ check(safeEqual("abc", "abc") && !safeEqual("abc", "abd") && !safeEqual("abc", "
   const d = bookingDiagnosis([ext, internal, old, past, leadOnly], [crm], now, 3 * H)
   check(d.upcoming === 4 && d.recent === 3 && d.external === 1 && d.crm === 1, "diagnos: kommande, nyligen inlagda, externa, i CRM:et", d)
   check(JSON.stringify(bookingMessage({ meeting: ext, lead: null, who: [], crmBase: null, test: true })).includes("🧪 Testutskick"), "testutskicket är märkt")
+  // v92: notisen från CRM:et och från kalendern delar nyckel för samma samtal.
+  check(crmBookingKey(crm) === `crm_booked:${crm.leadId}:${Math.floor(Date.parse(crm.start) / 1000)}` && calendarBookingKey({ id: "e1", uid: "u@g" }) === "gcal_booked:u@g" && calendarBookingKey({ id: "e1" }) === "gcal_booked:e1", "v92: nycklar för bokningsnotisen")
+  check(bookingMessage({ meeting: crm, lead: crm, who: [], crmBase: null, viaCrm: true }).text.startsWith("📅 Möte bokat i CRM:et"), "v92: notis från CRM:et har egen rubrik")
 }
 
 console.log(failed ? `\n${failed} fel` : "\nAlla Slack-tester ok")

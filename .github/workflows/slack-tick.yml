@@ -1,4 +1,6 @@
 # Slackbottarna (v83, v85, v86): anropar GET /api/crm/slack/tick var 10:e minut.
+# OBS: GitHub kör schemat på bästa vilja – i praktiken bara några gånger per dygn.
+# v92: bokningar i CRM:et annonseras därför direkt av CRM:et, och kalendern läses 2 dygn bakåt.
 # v85: inga inlägg om enskilda möten. Rutten skickar i stället (svensk tid):
 # morgonrapport vardagar 07:00, söndagsrapport 18:00, veckoanalys fredagar 20:00
 # och Dev Helpers Patch Notes (fredagar 16:00), plus PT:er som skapar konto.

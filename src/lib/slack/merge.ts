@@ -82,19 +82,25 @@ export function bookingsToAnnounce(cal: Meeting[], crm: Meeting[], now: Date, si
 }
 
 /** Notisen i Slack: "📅 Möte inlagt i kalendern". Inga e-postadresser. */
-export function bookingMessage(o: { meeting: Meeting; lead: Meeting | null; who: string[]; crmBase: string | null; test?: boolean }): SlackMessage {
+/** v92: samma nyckel för ett CRM-samtal oavsett om notisen kommer från CRM:et eller kalendern. */
+export const crmBookingKey = (lead: Pick<Meeting, "leadId" | "id" | "start">) => `crm_booked:${lead.leadId ?? lead.id}:${Math.floor(Date.parse(lead.start) / 1000)}`
+export const calendarBookingKey = (m: Pick<Meeting, "uid" | "id">) => `gcal_booked:${m.uid ?? m.id}`
+
+export function bookingMessage(o: { meeting: Meeting; lead: Meeting | null; who: string[]; crmBase: string | null; test?: boolean; viaCrm?: boolean }): SlackMessage {
   const m = o.meeting
   const title = o.lead ? o.lead.title : m.title
   const when = `${swedishWhen(m.start)}${m.end ? `–${swedishTime(m.end)}` : ""}`
+  // v92: bokat med "Boka samtal" i CRM:et (kalendern har inte setts än).
+  const heading = o.viaCrm ? "Möte bokat i CRM:et" : "Möte inlagt i kalendern"
   const crm = o.lead ? leadUrl(o.crmBase, o.lead.leadId) : null
   const buttons = [
     crm ? { type: "button", text: { type: "plain_text", text: "Öppna i CRM", emoji: true }, url: crm } : null,
     m.htmlUrl ? { type: "button", text: { type: "plain_text", text: "Öppna i kalendern", emoji: true }, url: m.htmlUrl } : null,
   ].filter(Boolean)
   return {
-    text: `📅 Möte inlagt i kalendern: ${title} ${when}`,
+    text: `📅 ${heading}: ${title} ${when}`,
     blocks: compact([
-      section(`📅 *Möte inlagt i kalendern*\n*${esc(title)}*\n${esc(when)}`),
+      section(`📅 *${heading}*\n*${esc(title)}*\n${esc(when)}`),
       context(
         [
           o.who.length ? `Bokat av ${esc(o.who.join(" och "))}` : "",

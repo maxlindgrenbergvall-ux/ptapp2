@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server"
+import { after, NextResponse } from "next/server"
 import { z } from "zod"
 
 import { ApifyError, apifyConfigured, getItems, getRun, startRun } from "@/lib/crm/apify"
@@ -22,6 +22,11 @@ import { bolagsverketConfigured } from "@/lib/crm/enrichment/bolagsverket"
 import { COMPANY_TYPES, ENRICH_FIELDS, type CompanyType } from "@/lib/crm/enrichment/decide"
 import { enrichLead, enrichPending, pendingLeads } from "@/lib/crm/enrichment/engine"
 import { rateLimited, tooManyRequests } from "@/lib/rate-limit"
+import { crmUrl, isCrmDeployment } from "@/lib/deployment"
+import { APP_URL } from "@/lib/site"
+import { announceCrmBooking } from "@/lib/slack/announce"
+import { createSupabaseAdmin, hasServiceRole } from "@/lib/supabase/admin"
+import { isSupabaseEnabled } from "@/lib/supabase/config"
 
 /**
  * POST /api/admin/crm  { action, … }  (v47)
@@ -203,6 +208,23 @@ const body = z.discriminatedUnion("action", [
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status })
 
+/**
+ * v92: notis i Slack (#möten) när ett samtal bokas eller flyttas – direkt efter svaret, så
+ * att CRM:et inte väntar på Slack. Bara med riktig databas och service role (inte demo).
+ */
+function announceBooking(request: Request, leadId: string, meetingAt: string | null | undefined) {
+  if (!meetingAt || Date.parse(meetingAt) <= Date.now() || !isSupabaseEnabled || !hasServiceRole()) return
+  const crmBase = crmUrl() ?? (isCrmDeployment() ? new URL(request.url).origin : APP_URL)
+  after(async () => {
+    try {
+      const r = await announceCrmBooking(createSupabaseAdmin(), leadId, { crmBase })
+      if (r.error) console.error("slack: bokningsnotis", r.result, r.error)
+    } catch (e) {
+      console.error("slack: bokningsnotis", e instanceof Error ? e.message : e)
+    }
+  })
+}
+
 export async function POST(request: Request) {
   const ctx = await getAdminContext()
   if (!ctx) return bad("Hittades inte", 404)
@@ -260,6 +282,7 @@ export async function POST(request: Request) {
         if (changed && !current.companyTypeManual && !patch.companyTypeManual && patch.companyType === undefined) patch.enrichmentStatus = "pending"
         const result = await store.updateLead(input.id, patch)
         if (!result) return bad("Leaden finns inte längre", 404)
+        if (result.lead && patch.meetingAt && patch.meetingAt !== current.meetingAt) announceBooking(request, input.id, result.lead.meetingAt)
         if (result.lead && result.lead.enrichmentStatus === "pending" && changed) result.lead = await enrichNow(store, result.lead)
         // Svar, bokat samtal, kund eller ej aktuell: inga fler automatiska mejl (även uppföljningar).
         if (result.lead && patch.status && patch.status !== current.status && (ENGAGED.includes(patch.status) || patch.status === "not_relevant")) {
@@ -327,6 +350,7 @@ export async function POST(request: Request) {
         if (input.kind === "call_booked") Object.assign(patch, { nextActionAt: null, nextActionNote: null })
         const saved = Object.keys(patch).length ? await store.updateLead(lead.id, patch) : { lead }
         const cancelled = effect.cancelQueued ? await store.cancelQueued({ leadId: lead.id }, "Pausad – leaden har svarat") : 0
+        if (input.kind === "call_booked") announceBooking(request, lead.id, saved?.lead?.meetingAt ?? input.meetingAt)
         return NextResponse.json({ activity, lead: saved?.lead ?? lead, cancelled })
       }
       case "enrich.run": {
