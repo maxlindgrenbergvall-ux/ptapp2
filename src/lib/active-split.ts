@@ -130,3 +130,39 @@ export function removeRestDay<T extends Rotating>(s: T, index: number): T {
   const nextDay = index < s.nextDay ? s.nextDay - 1 : s.nextDay
   return { ...s, days, nextDay: nextDay % days.length }
 }
+
+// ------------------------------------------- pass eller vila idag (v94) ---
+export type TodayTraining =
+  /** Ett pass står på tur idag. */
+  | { kind: "train" }
+  /** Dagens pass är redan klart. */
+  | { kind: "done" }
+  /** Vilodag: veckans mål är nått, eller en vilodag i upplägget infaller idag. */
+  | { kind: "rest"; reason: "week_goal" | "split" }
+
+/**
+ * Pass eller vilodag idag (startsidan). Upplägget roterar utan veckodagar, så
+ * vilodagarna räknas i kalenderdagar efter senaste passet från upplägget: efter
+ * Push · Vila · Pull är dagen efter Push en vilodag, och dagen därpå står Pull
+ * på tur. Ett påbörjat pass går alltid före (det ska kunna avslutas).
+ */
+export function todayTraining(s: ActiveSplit | undefined, workouts: ScheduledWorkout[], today: ISODate): TodayTraining {
+  if (!s) return { kind: "train" }
+  const next = nextSplitAction(s, workouts)
+  if (next.kind === "open") return { kind: "train" }
+  const mine = workouts.filter((w) => w.clientId === s.clientId)
+  if (mine.some((w) => w.date === today && w.status === "completed")) return { kind: "done" }
+  if (weekProgress(s, workouts, today).reached) return { kind: "rest", reason: "week_goal" }
+  const last = s.currentWorkoutId ? mine.find((w) => w.id === s.currentWorkoutId) : undefined
+  if (last && last.date < today && s.days.length) {
+    // Vilodagar i rad direkt efter det senaste passet.
+    let restRun = 0
+    for (let k = 0; k < s.days.length; k++) {
+      if (!isRestDay(s.days[(((s.nextDay ?? 0) + k) % s.days.length + s.days.length) % s.days.length])) break
+      restRun++
+    }
+    const gap = Math.round((parseISODate(today).getTime() - parseISODate(last.date).getTime()) / 86_400_000)
+    if (gap >= 1 && gap <= restRun) return { kind: "rest", reason: "split" }
+  }
+  return { kind: "train" }
+}

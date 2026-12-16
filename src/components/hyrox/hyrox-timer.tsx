@@ -1,13 +1,33 @@
 "use client"
 
-import { Flag, Pause, Play, RotateCcw, Timer, Trophy, Undo2 } from "lucide-react"
+import { ArrowDown, ArrowUp, Flag, Footprints, Pause, Pencil, Play, Plus, RotateCcw, Timer, Trash2, Trophy, Undo2 } from "lucide-react"
 import * as React from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { useAppData } from "@/lib/data/store"
 import { todayISO } from "@/lib/date"
-import { formatDuration, HYROX_DIVISIONS, HYROX_FORMATS, hyroxSegments, summarize, type HyroxDivision, type HyroxFormat, type Segment } from "@/lib/hyrox"
+import {
+  formatDuration,
+  HYROX_DIVISIONS,
+  HYROX_FORMATS,
+  HYROX_STATIONS,
+  hyroxPlan,
+  hyroxSegments,
+  MAX_PLAN_ITEMS,
+  movePlanItem,
+  planSegments,
+  RUN_DISTANCES,
+  runDetail,
+  sanitizePlan,
+  stationItem,
+  summarize,
+  type HyroxDivision,
+  type HyroxFormat,
+  type HyroxStation,
+  type PlanItem,
+  type Segment,
+} from "@/lib/hyrox"
 import { cn } from "@/lib/utils"
 
 /**
@@ -15,13 +35,21 @@ import { cn } from "@/lib/utils"
  * på "Klar" sparar mellantiden för delen (löpning, station och valfritt Roxzone).
  * Efteråt: totaltid, löpning (snitt per km), stationer, Roxzone och var tiden försvann.
  * Pågående pass och de senaste resultaten sparas i webbläsaren (överlever en omladdning).
+ * v94: upplägget går att ändra – lägg till, ta bort och flytta löpningar och
+ * stationer, ändra distanser och mängder. Eget upplägg sparas till nästa gång.
  */
-const RUN_KEY = "coavira:hyrox:run:v1"
+const RUN_KEY = "coavira:hyrox:run:v2"
 const HISTORY_KEY = "coavira:hyrox:history:v1"
+const CUSTOM_KEY = "coavira:hyrox:custom:v1"
 
-type Setup = { format: HyroxFormat; division: HyroxDivision; roxzone: boolean }
-type Running = Setup & { startedAt: number; marks: number[]; pausedAt: number | null; pausedMs: number }
-type Result = Setup & { date: string; splits: number[] }
+type FormatKey = HyroxFormat | "custom"
+type Setup = { format: FormatKey; division: HyroxDivision; roxzone: boolean }
+type Running = Setup & { segments: Segment[]; startedAt: number; marks: number[]; pausedAt: number | null; pausedMs: number }
+type Result = Setup & { date: string; splits: number[]; segments?: Segment[] }
+
+const formatLabel = (f: FormatKey) => (f === "custom" ? "Eget upplägg" : (HYROX_FORMATS.find((x) => x.key === f)?.label ?? "Hyrox"))
+/** Delarna för ett sparat resultat (äldre resultat sparade bara formatet). */
+const resultSegments = (r: Result) => r.segments ?? hyroxSegments(r.format === "custom" ? "full" : r.format, r.division, r.roxzone)
 
 const load = <T,>(key: string): T | null => {
   try {
@@ -48,6 +76,8 @@ const KIND_LABEL: Record<Segment["kind"], string> = { run: "Löpning", station: 
 export function HyroxTimer() {
   const { actions } = useAppData()
   const [setup, setSetup] = React.useState<Setup>({ format: "full", division: "open_m", roxzone: false })
+  const [custom, setCustom] = React.useState<PlanItem[] | null>(null)
+  const [editing, setEditing] = React.useState(false)
   const [run, setRun] = React.useState<Running | null>(null)
   const [result, setResult] = React.useState<Result | null>(null)
   const [history, setHistory] = React.useState<Result[]>([])
@@ -57,8 +87,9 @@ export function HyroxTimer() {
   React.useEffect(() => {
     const r = load<Running>(RUN_KEY)
     // eslint-disable-next-line react-hooks/set-state-in-effect -- läser localStorage efter hydreringen
-    if (r?.startedAt) setRun(r)
+    if (r?.startedAt && Array.isArray(r.segments)) setRun(r)
     setHistory(load<Result[]>(HISTORY_KEY) ?? [])
+    setCustom(sanitizePlan(load<unknown>(CUSTOM_KEY)))
   }, [])
   React.useEffect(() => {
     if (!run || run.pausedAt) return
@@ -77,7 +108,15 @@ export function HyroxTimer() {
     return () => void lock?.release().catch(() => {})
   }, [run])
 
-  const segments = hyroxSegments(run?.format ?? setup.format, run?.division ?? setup.division, run?.roxzone ?? setup.roxzone)
+  const plan: PlanItem[] = setup.format === "custom" ? (custom ?? hyroxPlan("full")) : hyroxPlan(setup.format)
+  const segments = run?.segments ?? planSegments(plan, setup.division, setup.roxzone)
+  /** Ändra upplägget: blir "Eget upplägg" och sparas i webbläsaren. */
+  const editPlan = (next: PlanItem[]) => {
+    const items = next.slice(0, MAX_PLAN_ITEMS)
+    setCustom(items)
+    save(CUSTOM_KEY, items)
+    setSetup((s) => ({ ...s, format: "custom" }))
+  }
 
   const update = (r: Running | null) => {
     setRun(r)
@@ -87,7 +126,9 @@ export function HyroxTimer() {
   const start = () => {
     setResult(null)
     setNow(Date.now())
-    update({ ...setup, startedAt: Date.now(), marks: [], pausedAt: null, pausedMs: 0 })
+    if (!segments.length) return toast.error("Upplägget är tomt – lägg till en löpning eller station")
+    setEditing(false)
+    update({ ...setup, segments, startedAt: Date.now(), marks: [], pausedAt: null, pausedMs: 0 })
   }
   const lap = () => {
     if (!run || run.pausedAt) return
@@ -105,7 +146,7 @@ export function HyroxTimer() {
   }
   const finish = (r: Running) => {
     const splits = r.marks.map((m, i) => Math.round((m - (r.marks[i - 1] ?? 0)) / 1000))
-    const res: Result = { format: r.format, division: r.division, roxzone: r.roxzone, date: todayISO(), splits }
+    const res: Result = { format: r.format, division: r.division, roxzone: r.roxzone, date: todayISO(), splits, segments: r.segments }
     const next = [res, ...history].slice(0, 10)
     setHistory(next)
     save(HISTORY_KEY, next)
@@ -116,7 +157,7 @@ export function HyroxTimer() {
 
   // ------------------------------------------------------------ resultat ---
   if (result) {
-    const segs = hyroxSegments(result.format, result.division, result.roxzone)
+    const segs = resultSegments(result)
     const sum = summarize(segs, result.splits)
     const best = history.filter((h) => h.format === result.format && h !== result).reduce<number | null>((b, h) => {
       const tot = h.splits.reduce((a, x) => a + x, 0)
@@ -126,7 +167,7 @@ export function HyroxTimer() {
       <div className="space-y-4" data-testid="hyrox-result">
         <section className="rounded-3xl border border-primary/30 bg-gradient-to-br from-primary/15 via-card to-card p-5 shadow-card">
           <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-primary uppercase">
-            <Trophy className="size-3.5" aria-hidden /> {HYROX_FORMATS.find((f) => f.key === result.format)?.label}
+            <Trophy className="size-3.5" aria-hidden /> {formatLabel(result.format)}
           </p>
           <p className="mt-1 text-5xl font-bold tracking-tight tabular" data-testid="hyrox-total">
             {formatDuration(sum.totalSec)}
@@ -141,7 +182,7 @@ export function HyroxTimer() {
           <Stat label="Löpning" value={formatDuration(sum.runSec)} sub={sum.avgRunSec ? `${formatDuration(sum.avgRunSec)} /km i snitt` : undefined} />
           <Stat label="Stationer" value={formatDuration(sum.stationSec)} sub={`${segs.filter((s) => s.kind === "station").length} st`} />
           <Stat label="Roxzone" value={result.roxzone ? formatDuration(sum.roxzoneSec) : "–"} sub={result.roxzone ? "växlingarna" : "mättes inte"} />
-          <Stat label="Tapp i löpfart" value={sum.runFadeSec === null ? "–" : `${sum.runFadeSec > 0 ? "+" : sum.runFadeSec < 0 ? "−" : ""}${formatDuration(Math.abs(sum.runFadeSec))}`} sub="sista mot första km" />
+          <Stat label="Tapp i löpfart" value={sum.runFadeSec === null ? "–" : `${sum.runFadeSec > 0 ? "+" : sum.runFadeSec < 0 ? "−" : ""}${formatDuration(Math.abs(sum.runFadeSec))}`} sub="sista mot första löpningen" />
         </div>
         {(sum.slowestStation || sum.slowestRun) && (
           <p className="rounded-2xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
@@ -237,7 +278,7 @@ export function HyroxTimer() {
       <section className="space-y-2">
         <h2 className="px-1 text-sm font-semibold">Pass</h2>
         <div className="grid gap-2" role="radiogroup" aria-label="Pass">
-          {HYROX_FORMATS.map((f) => (
+          {[...HYROX_FORMATS, ...(custom ? [{ key: "custom" as const, label: "Eget upplägg", description: `${custom.length} delar – ditt sparade upplägg` }] : [])].map((f) => (
             <button
               key={f.key}
               type="button"
@@ -278,19 +319,30 @@ export function HyroxTimer() {
           <span className="block text-xs text-muted-foreground">Växlingen in och ut från varje station tas som egna tider – där tappar många minuter.</span>
         </span>
       </label>
-      <section className="rounded-2xl border bg-card p-4 shadow-card">
-        <h2 className="text-sm font-semibold">Upplägg ({segments.length} delar)</h2>
-        <ol className="mt-2 space-y-1">
-          {segments
-            .filter((s) => s.kind !== "roxzone")
-            .map((s, j) => (
-              <li key={j} className="flex items-center gap-2 text-sm">
-                <span className={cn("w-16 shrink-0 rounded-full px-2 py-0.5 text-center text-[11px] font-semibold", KIND_STYLE[s.kind])}>{KIND_LABEL[s.kind]}</span>
-                <span className="min-w-0 flex-1 truncate">{s.label}</span>
-                <span className="shrink-0 text-xs text-muted-foreground tabular">{s.detail}</span>
-              </li>
-            ))}
-        </ol>
+      <section className="rounded-2xl border bg-card p-4 shadow-card" data-testid="hyrox-plan">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">
+            {formatLabel(setup.format)} · {segments.length} delar
+          </h2>
+          <Button variant={editing ? "default" : "outline"} size="sm" className="h-8 rounded-full" onClick={() => setEditing(!editing)} aria-pressed={editing} data-testid="hyrox-edit">
+            <Pencil /> {editing ? "Klar" : "Ändra upplägg"}
+          </Button>
+        </div>
+        {editing ? (
+          <PlanEditor plan={plan} onChange={editPlan} />
+        ) : (
+          <ol className="mt-2 space-y-1">
+            {segments
+              .filter((s) => s.kind !== "roxzone")
+              .map((s, j) => (
+                <li key={j} className="flex items-center gap-2 text-sm">
+                  <span className={cn("w-16 shrink-0 rounded-full px-2 py-0.5 text-center text-[11px] font-semibold", KIND_STYLE[s.kind])}>{KIND_LABEL[s.kind]}</span>
+                  <span className="min-w-0 flex-1 truncate">{s.label}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground tabular">{s.detail}</span>
+                </li>
+              ))}
+          </ol>
+        )}
         <p className="mt-3 text-[11px] text-muted-foreground">Vikter enligt Hyrox regelbok (släden inklusive slädens vikt). Kontrollera aktuell regelbok inför ett lopp.</p>
       </section>
       <Button size="lg" className="h-16 w-full rounded-3xl text-lg" onClick={start} data-testid="hyrox-start">
@@ -303,7 +355,7 @@ export function HyroxTimer() {
             {history.slice(0, 5).map((h, j) => (
               <li key={j} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
                 <span className="min-w-0 truncate">
-                  {HYROX_FORMATS.find((f) => f.key === h.format)?.label} <span className="text-xs text-muted-foreground">· {h.date}</span>
+                  {formatLabel(h.format)} <span className="text-xs text-muted-foreground">· {h.date}</span>
                 </span>
                 <span className="font-semibold tabular">{formatDuration(h.splits.reduce((a, b) => a + b, 0))}</span>
               </li>
@@ -346,5 +398,105 @@ function SplitList({ segments, splits }: { segments: Segment[]; splits: number[]
         })}
       </ol>
     </section>
+  )
+}
+
+/** v94: redigera upplägget – distans per löpning, namn och mängd per station, ordning och fler delar. */
+function PlanEditor({ plan, onChange }: { plan: PlanItem[]; onChange: (plan: PlanItem[]) => void }) {
+  const set = (i: number, item: PlanItem) => onChange(plan.map((p, j) => (j === i ? item : p)))
+  const full = plan.length >= MAX_PLAN_ITEMS
+  let run = 0
+  return (
+    <div className="mt-3 space-y-2" data-testid="hyrox-editor">
+      <ol className="space-y-1.5">
+        {plan.map((item, i) => {
+          if (item.kind === "run") run++
+          return (
+            <li key={i} className="flex items-center gap-1.5 rounded-xl border bg-background/60 p-1.5" data-testid="hyrox-edit-row" data-kind={item.kind}>
+              <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", KIND_STYLE[item.kind])} aria-hidden>
+                {item.kind === "run" ? <Footprints className="size-4" /> : <Timer className="size-4" />}
+              </span>
+              {item.kind === "run" ? (
+                <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">
+                  <span className="shrink-0 font-medium">Löpning {run}</span>
+                  <select
+                    className="h-9 min-w-0 flex-1 rounded-lg border bg-card px-2 text-sm"
+                    value={item.meters}
+                    onChange={(e) => set(i, { kind: "run", meters: Number(e.target.value) })}
+                    aria-label={`Distans för löpning ${run}`}
+                    data-testid="hyrox-run-m"
+                  >
+                    {[...new Set([...RUN_DISTANCES, item.meters])].sort((a, b) => a - b).map((m) => (
+                      <option key={m} value={m}>
+                        {runDetail(m)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-1.5">
+                  <input
+                    className="h-9 min-w-0 rounded-lg border bg-card px-2 text-sm font-medium"
+                    value={item.name}
+                    maxLength={40}
+                    onChange={(e) => set(i, { ...item, name: e.target.value, station: undefined })}
+                    aria-label="Station"
+                    data-testid="hyrox-station-name"
+                  />
+                  <input
+                    className="h-9 min-w-0 rounded-lg border bg-card px-2 text-sm tabular"
+                    value={item.amount}
+                    maxLength={30}
+                    onChange={(e) => set(i, { ...item, amount: e.target.value })}
+                    aria-label={`Mängd för ${item.name || "stationen"}`}
+                    placeholder="t.ex. 50 m"
+                    data-testid="hyrox-station-amount"
+                  />
+                </span>
+              )}
+              <span className="flex shrink-0">
+                <Button type="button" variant="ghost" size="icon-sm" aria-label="Flytta upp" disabled={i === 0} onClick={() => onChange(movePlanItem(plan, i, -1))}>
+                  <ArrowUp />
+                </Button>
+                <Button type="button" variant="ghost" size="icon-sm" aria-label="Flytta ned" disabled={i === plan.length - 1} onClick={() => onChange(movePlanItem(plan, i, 1))}>
+                  <ArrowDown />
+                </Button>
+                <Button type="button" variant="ghost" size="icon-sm" className="text-destructive" aria-label="Ta bort" onClick={() => onChange(plan.filter((_, j) => j !== i))} data-testid="hyrox-remove">
+                  <Trash2 />
+                </Button>
+              </span>
+            </li>
+          )
+        })}
+      </ol>
+      <div className="grid grid-cols-2 gap-2">
+        <Button type="button" variant="outline" disabled={full} onClick={() => onChange([...plan, { kind: "run", meters: 1000 }])} data-testid="hyrox-add-run">
+          <Plus /> Löpning
+        </Button>
+        <label className="relative">
+          <span className="sr-only">Lägg till station</span>
+          <select
+            className="h-9 w-full appearance-none rounded-md border bg-card px-3 text-center text-sm font-medium disabled:opacity-50"
+            value=""
+            disabled={full}
+            onChange={(e) => {
+              const v = e.target.value
+              if (!v) return
+              onChange([...plan, v === "own" ? { kind: "station", name: "Egen övning", amount: "" } : stationItem(v as HyroxStation["key"])])
+            }}
+            data-testid="hyrox-add-station"
+          >
+            <option value="">+ Station</option>
+            {HYROX_STATIONS.map((s) => (
+              <option key={s.key} value={s.key}>
+                {s.name}
+              </option>
+            ))}
+            <option value="own">Egen övning …</option>
+          </select>
+        </label>
+      </div>
+      <p className="text-[11px] text-muted-foreground">Ändringarna sparas som ”Eget upplägg”. Välj ett färdigt format ovan för att börja om.</p>
+    </div>
   )
 }

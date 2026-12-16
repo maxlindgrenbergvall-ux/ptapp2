@@ -167,7 +167,7 @@ export function WeekStrip({
                   {d.done ? (
                     <Check className="size-2.5" strokeWidth={3} />
                   ) : d.planned ? (
-                    <span className={cn("size-1.5 rounded-full", isSelected ? "bg-primary-foreground" : "bg-primary")} data-testid="plan-dot" />
+                    <span className={cn("size-3 rounded-full border-[1.5px]", isSelected ? "border-primary-foreground" : "border-primary")} data-testid="plan-dot" />
                   ) : null}
                 </span>
               </button>

@@ -1,19 +1,17 @@
 "use client"
 
-import { CalendarCheck, CalendarRange, ChevronRight, Dumbbell, Moon, Search, Target, Utensils } from "lucide-react"
+import { CalendarCheck, ChevronRight, Search, Target } from "lucide-react"
 import Link from "next/link"
 import * as React from "react"
 
 import { SleepTracker, WaterTracker } from "@/components/client/trackers"
-import { NutritionShortcut } from "@/components/nutrition/daily-nutrition"
+import { NutritionRingCard } from "@/components/nutrition/nutrition-ring"
 import { ActivityCard } from "@/components/activity/activity-card"
-import { OwnWorkoutDialog } from "@/components/client/own-workout-dialog"
-import { NextWorkoutCard } from "@/components/workouts/next-workout"
-import { DayPlan, WeekStrip, WorkoutDayCard } from "@/components/client/day-planner"
-import { EmptyState, PersonAvatar } from "@/components/common"
+import { TodayTraining } from "@/components/client/today-training"
+import { DayPlan, WeekStrip } from "@/components/client/day-planner"
+import { PersonAvatar } from "@/components/common"
 import { RequirePlus } from "@/components/plus/require-plus"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { myTrainers, workoutsFor } from "@/lib/data/selectors"
 import { useAppData } from "@/lib/data/store"
 import { formatDay, formatSlot, todayISO } from "@/lib/date"
@@ -29,7 +27,6 @@ export default function TodayPage() {
   const client = data.clients.find((c) => c.id === me.id)!
   const trainers = myTrainers(data, client.id)
   const workouts = workoutsFor(data, client.id)
-  const todays = workouts.filter((w) => w.date === today)
   const now = new Date().toISOString()
   // Nästa kommande pass i kalendern (bekräftat eller väntande).
 
@@ -78,56 +75,15 @@ export default function TodayPage() {
         </>
       ) : (
       <div key="today" className="rise-in space-y-5 sm:space-y-6" data-testid="today-view">
-      {/* v43: Nästa pass i det aktiva schemat – en tydlig knapp som startar passet direkt. */}
-      <NextWorkoutCard />
-
-      {/* Dagens träning */}
-      <section className="space-y-3">
-        <h2 className="flex items-center gap-2 font-semibold">
-          <Dumbbell className="size-4" /> Dagens träning
-        </h2>
-        {todays.length === 0 && (
-          <Card className="py-2">
-            <CardContent className="px-2">
-              <EmptyState compact icon={Moon} title="Inget pass planerat idag" text="Vilodag. Återhämtning är också träning – och är du sugen ändå kan du köra ett eget pass här nedanför." data-testid="rest-day" />
-            </CardContent>
-          </Card>
-        )}
-        {todays.map((w) => (
-          <WorkoutDayCard key={w.id} workout={w} clientId={client.id} />
-        ))}
-        {/* v37: två genvägar sida vid sida i stället för två hela rader. */}
-        <div className="grid grid-cols-2 gap-2">
-          <OwnWorkoutDialog />
-          {/* v32: träningssplits och schema. */}
-          <Button asChild variant="outline" className="w-full" data-testid="open-schedule">
-            <Link href="/klient/schema" aria-label="Träningsupplägg">
-              <CalendarRange /> Upplägg
-            </Link>
-          </Button>
-        </div>
-      </section>
-
-      {/* v32: kalorimätaren – Apple Hälsa och Health Connect. */}
+      {/* v94: hemskärmen i fem steg – 1. pass eller vilodag (eller Logga eget pass), 2. kostcirkeln,
+          3. vatten, 4. aktivitet, 5. sömn (Coavira Plus; suddig förhandsvisning utan Plus). */}
+      <TodayTraining />
+      <NutritionRingCard clientId={client.id} />
+      <WaterTracker date={today} />
       <ActivityCard clientId={client.id} />
-
-      {/* v42: kostdagboken är en egen sida (Kost i bottenmenyn) – här bara dagens kalorier och en genväg. */}
-      <section className="space-y-3">
-        <h2 className="flex items-center gap-2 font-semibold">
-          <Utensils className="size-4" /> Dagens kost
-        </h2>
-        <NutritionShortcut clientId={client.id} />
-      </section>
-
-      {/* Vanor */}
-      <div className="grid gap-3 sm:gap-4">
-        <WaterTracker date={today} />
-        {/* Coavira Plus: sömntracking – en diskret rad, ingen stor betalvägg på startsidan. */}
-        <RequirePlus feature="sleep" variant="inline" title="Sömntracking">
-          <SleepTracker date={today} />
-        </RequirePlus>
-      </div>
-
+      <RequirePlus feature="sleep" variant="teaser" title="Sömntracking">
+        <SleepTracker date={today} />
+      </RequirePlus>
       </div>
       )}
 

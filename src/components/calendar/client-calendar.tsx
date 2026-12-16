@@ -3,6 +3,7 @@
 import {
   ArrowRight,
   CalendarClock,
+  CalendarDays,
   CalendarPlus,
   Check,
   CheckCircle2,
@@ -22,7 +23,6 @@ import * as React from "react"
 import { toast } from "sonner"
 
 import { CalendarSyncButton } from "@/components/calendar/calendar-sync-dialog"
-import { TONE_DOT } from "@/components/calendar/items"
 import { WorkoutHistoryDialog } from "@/components/workouts/workout-history-dialog"
 import { MoveWorkoutButton, useMoveWorkout } from "@/components/workouts/move-workout"
 import { canMove } from "@/lib/workout-move"
@@ -52,6 +52,7 @@ import { cn } from "@/lib/utils"
 import { SECTION_LABEL, sectionOf } from "@/lib/workout-rules"
 import { SESSION_MODE_LABEL, type CalendarEvent, type ScheduledWorkout } from "@/types/domain"
 import { firstName } from "@/lib/names"
+import { sessionBalance } from "@/lib/services/balance"
 import { repsLabel } from "@/lib/exercises/draft"
 
 type Entry = { kind: "event"; at: Date; event: CalendarEvent } | { kind: "workout"; at: Date; workout: ScheduledWorkout }
@@ -159,26 +160,34 @@ export function ClientCalendar() {
         </div>
       )}
 
-      <div role="tablist" aria-label="Visa" className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 text-sm">
-        {(
-          [
-            ["week", "Vecka"],
-            ["list", "Lista"],
-          ] as const
-        ).map(([v, label]) => (
-          <button
-            key={v}
-            type="button"
-            role="tab"
-            aria-selected={view === v}
-            onClick={() => setView(v)}
-            className={cn("rounded-md py-1.5 transition-colors", view === v ? "bg-background font-medium shadow-sm" : "text-muted-foreground")}
-          >
-            {label}
-          </button>
-        ))}
+      {/* v94: som kalendern på landningssidan – en panel med "Den här veckan", vecka/lista som
+          pill-växel, veckorutnät med pass-brickor och passgränsen bredvid. */}
+      <div className="rounded-3xl border border-border/70 bg-card p-3 shadow-card sm:p-4" data-testid="cal-panel">
+      <div className="flex items-center justify-between gap-2 px-0.5">
+        <p className="flex items-center gap-2 text-sm font-semibold">
+          <CalendarDays className="size-4 text-primary" aria-hidden />
+          {view === "week" ? (sameDay(startOfWeek(selected), startOfWeek(now)) ? "Den här veckan" : `Vecka ${isoWeek(selected)}`) : "Kommande pass"}
+        </p>
+        <div role="tablist" aria-label="Visa" className="flex rounded-full bg-muted p-0.5 text-xs font-medium">
+          {(
+            [
+              ["week", "Vecka"],
+              ["list", "Lista"],
+            ] as const
+          ).map(([v, label]) => (
+            <button
+              key={v}
+              type="button"
+              role="tab"
+              aria-selected={view === v}
+              onClick={() => setView(v)}
+              className={cn("min-h-8 rounded-full px-3 transition-colors", view === v ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
-
       {view === "week" ? (
         <DndContext
           sensors={dndSensors}
@@ -197,7 +206,7 @@ export function ClientCalendar() {
           <section
             key={localISODate(selected)}
             aria-label={formatDayLong(selected)}
-            className="animate-in fade-in-0 slide-in-from-bottom-1 space-y-2 duration-200 motion-reduce:animate-none"
+            className="mt-4 animate-in fade-in-0 slide-in-from-bottom-1 space-y-2 border-t border-border/60 pt-3 duration-200 motion-reduce:animate-none"
           >
             <h2 className="text-sm font-semibold text-muted-foreground">
               {sameDay(selected, now) ? `Idag · ${formatDayLong(selected)}` : sameDay(selected, addDays(now, 1)) ? `Imorgon · ${formatDayLong(selected)}` : formatDayLong(selected)}
@@ -231,14 +240,14 @@ export function ClientCalendar() {
           </section>
         </DndContext>
       ) : upcoming.length === 0 ? (
-        <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+        <div className="mt-3 rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
           Inga kommande pass.{" "}
           <Link href={bookHref} className="font-medium text-primary underline-offset-4 hover:underline">
             Boka en tid
           </Link>
         </div>
       ) : (
-        <div className="space-y-5">
+        <div className="mt-3 space-y-5">
           {[...groups.entries()].map(([day, list]) => (
             <section key={day} className="space-y-2" aria-label={formatDayLong(parseISODate(day))}>
               <h2 className="text-sm font-semibold text-muted-foreground">
@@ -257,6 +266,10 @@ export function ClientCalendar() {
           ))}
         </div>
       )}
+
+      </div>
+
+      {trainer && <SessionLimit trainerId={trainer.id} clientId={me.id} bookHref={bookHref} />}
 
       {past.length > 0 && (
         <section className="space-y-2 border-t pt-4">
@@ -280,9 +293,17 @@ export function ClientCalendar() {
   )
 }
 
+/** Tid "07:00" för ett kalenderpass. */
+const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`
+type Tone = "planned" | "pending" | "confirmed" | "done"
+const toneOf = (e: Entry): Tone =>
+  e.kind === "workout" ? (e.workout.status === "completed" ? "done" : "planned") : e.event.status === "completed" ? "done" : e.event.status === "pending" ? "pending" : "confirmed"
+
 /**
- * Veckoslider: sju dagar med prickar (grön = bekräftat, gul = väntar, blå =
- * planerat pass). Svep åt sidan eller använd pilarna för att byta vecka.
+ * Veckan som på landningssidan (v94): dagknappar överst (svep eller pilar byter
+ * vecka, ett pass kan dras till en dag) och under dem ett rutnät med en rad per
+ * starttid. Bokade pass är limegröna brickor, väntande har streckad gul kant,
+ * egna pass utan tid ligger på raden "Eget". Ett tryck på en bricka väljer dagen.
  */
 function WeekSlider({ selected, onSelect, entries }: { selected: Date; onSelect: (d: Date) => void; entries: Entry[] }) {
   const monday = startOfWeek(selected)
@@ -296,9 +317,17 @@ function WeekSlider({ selected, onSelect, entries }: { selected: Date; onSelect:
     onSelect(addDays(selected, delta * 7))
   }
 
+  const inWeek = entries.filter((e) => e.at >= monday && e.at < addDays(monday, 7))
+  const times = [...new Set(inWeek.filter((e) => e.kind === "event").map((e) => hhmm(e.at)))].sort()
+  const untimed = inWeek.some((e) => e.kind === "workout")
+  const rows: { key: string; label: string; match: (e: Entry) => boolean }[] = [
+    ...times.map((t) => ({ key: t, label: t, match: (e: Entry) => e.kind === "event" && hhmm(e.at) === t })),
+    ...(untimed ? [{ key: "own", label: "Eget", match: (e: Entry) => e.kind === "workout" }] : []),
+  ]
+
   return (
     <div
-      className="sticky top-14 z-10 -mx-4 border-b bg-background/95 px-4 pt-1 pb-2 backdrop-blur"
+      className="mt-3"
       onTouchStart={(e) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
       onTouchEnd={(e) => {
         const t = touch.current
@@ -310,11 +339,11 @@ function WeekSlider({ selected, onSelect, entries }: { selected: Date; onSelect:
         if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1)
       }}
     >
-      <div className="mb-1.5 flex items-center gap-1">
+      <div className="mb-2 flex items-center gap-1">
         <Button variant="ghost" size="icon-sm" aria-label="Föregående vecka" onClick={() => step(-1)}>
           <ChevronLeft />
         </Button>
-        <span className="flex-1 text-center text-sm font-medium" aria-live="polite">
+        <span className="flex-1 text-center text-xs font-medium text-muted-foreground" aria-live="polite">
           {formatMonth(monday)} · v. {isoWeek(monday)}
         </span>
         {!sameDay(startOfWeek(today), monday) && (
@@ -334,75 +363,129 @@ function WeekSlider({ selected, onSelect, entries }: { selected: Date; onSelect:
           <ChevronRight />
         </Button>
       </div>
-      <ol
+      <div
         key={localISODate(monday)}
         className={cn(
-          "grid grid-cols-7 gap-1 animate-in fade-in-0 duration-300 motion-reduce:animate-none",
+          "grid grid-cols-[2.4rem_repeat(7,minmax(0,1fr))] gap-1 animate-in fade-in-0 duration-300 motion-reduce:animate-none sm:gap-1.5",
           dir === 1 ? "slide-in-from-right-6" : "slide-in-from-left-6"
         )}
-        aria-label={`Vecka ${isoWeek(monday)}`}
       >
-        {days.map((d) => {
-          const list = entries.filter((e) => sameDay(e.at, d))
-          const tones = [
-            ...new Set(
-              list.map((e) =>
-                e.kind === "workout"
-                  ? e.workout.status === "completed"
-                    ? "done"
-                    : "planned"
-                  : e.event.status === "completed"
-                    ? "done"
-                    : e.event.status === "pending"
-                      ? "pending"
-                      : "confirmed"
-              )
-            ),
-          ] as ("planned" | "pending" | "confirmed" | "done")[]
-          const isSel = sameDay(d, selected)
-          const isToday = sameDay(d, today)
-          return (
-            <DropDay key={d.toISOString()} date={localISODate(d)}>
-              {(over) => (
-              <button
-                type="button"
-                onClick={() => onSelect(d)}
-                aria-pressed={isSel}
-                aria-label={`${formatDayLong(d)}${isToday ? " (idag)" : ""}: ${list.length === 0 ? "inga pass" : `${list.length} pass`}`}
-                data-date={localISODate(d)}
-                className={cn(
-                  "flex w-full flex-col items-center gap-0.5 rounded-xl py-1.5 text-xs transition-[background-color,box-shadow,transform] duration-200",
-                  // v56: ett pass dras hit – dagen lyfts och får en ring.
-                  over && "scale-105 ring-2 ring-primary ring-offset-2 ring-offset-background",
-                  isSel ? "bg-primary text-primary-foreground shadow-sm" : isToday ? "bg-primary/10 text-foreground" : "active:bg-muted",
-                  d < today && !isSel && "text-muted-foreground"
+        <span />
+        <ol className="col-span-7 grid grid-cols-7 gap-1 sm:gap-1.5" aria-label={`Vecka ${isoWeek(monday)}`}>
+          {days.map((d) => {
+            const list = entries.filter((e) => sameDay(e.at, d))
+            const tones = [...new Set(list.map(toneOf))]
+            const isSel = sameDay(d, selected)
+            const isToday = sameDay(d, today)
+            return (
+              <DropDay key={d.toISOString()} date={localISODate(d)}>
+                {(over) => (
+                  <button
+                    type="button"
+                    onClick={() => onSelect(d)}
+                    aria-pressed={isSel}
+                    aria-label={`${formatDayLong(d)}${isToday ? " (idag)" : ""}: ${list.length === 0 ? "inga pass" : `${list.length} pass`}`}
+                    data-date={localISODate(d)}
+                    className={cn(
+                      "flex w-full flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold tracking-wider uppercase transition-[background-color,box-shadow,transform] duration-200",
+                      // v56: ett pass dras hit – dagen lyfts och får en ring.
+                      over && "scale-105 ring-2 ring-primary ring-offset-2 ring-offset-background",
+                      isSel ? "bg-primary text-primary-foreground shadow-sm" : isToday ? "bg-primary/10 text-foreground" : "text-muted-foreground active:bg-muted",
+                      d < today && !isSel && "opacity-70"
+                    )}
+                  >
+                    <span aria-hidden>{WEEKDAY_SHORT[(d.getDay() + 6) % 7].slice(0, 3)}</span>
+                    <span aria-hidden className={cn("text-base leading-tight font-bold tracking-normal normal-case tabular", !isSel && "text-foreground")}>
+                      {d.getDate()}
+                    </span>
+                    <span aria-hidden className="flex h-2.5 items-center gap-0.5">
+                      {tones.includes("done") && (
+                        <span className={cn("flex size-2.5 items-center justify-center rounded-full", isSel ? "bg-primary-foreground text-primary" : "bg-primary text-primary-foreground")} data-testid="cal-done">
+                          <Check className="size-2" strokeWidth={4} />
+                        </span>
+                      )}
+                    </span>
+                  </button>
                 )}
-              >
-                <span aria-hidden className={cn(!isSel && "text-muted-foreground")}>
-                  {WEEKDAY_SHORT[(d.getDay() + 6) % 7].slice(0, 1)}
-                </span>
-                <span aria-hidden className="text-base leading-tight font-semibold tabular">
-                  {d.getDate()}
-                </span>
-                <span aria-hidden className="flex h-2.5 items-center gap-0.5">
-                  {tones.map((t) =>
-                    t === "done" ? (
-                      // Grön bock: minst ett avklarat pass den dagen.
-                      <span key={t} className={cn("flex size-2.5 items-center justify-center rounded-full", isSel ? "bg-primary-foreground text-primary" : "bg-primary text-primary-foreground")} data-testid="cal-done">
-                        <Check className="size-2" strokeWidth={4} />
-                      </span>
-                    ) : (
-                      <span key={t} className={cn("size-1.5 rounded-full", isSel && t === "confirmed" ? "bg-primary-foreground" : TONE_DOT[t])} />
-                    )
-                  )}
-                </span>
-              </button>
-              )}
-            </DropDay>
-          )
-        })}
-      </ol>
+              </DropDay>
+            )
+          })}
+        </ol>
+        {rows.length === 0 ? (
+          <p className="col-span-8 mt-1 rounded-xl border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">Inga pass den här veckan</p>
+        ) : (
+          rows.map((row) => (
+            <React.Fragment key={row.key}>
+              <span className="self-center text-[10px] text-muted-foreground tabular" aria-hidden>
+                {row.label}
+              </span>
+              {days.map((d) => {
+                const hits = entries.filter((e) => sameDay(e.at, d) && row.match(e))
+                const tone = hits.length ? (["confirmed", "pending", "planned", "done"] as Tone[]).find((t) => hits.some((h) => toneOf(h) === t))! : null
+                return (
+                  <button
+                    key={d.toISOString()}
+                    type="button"
+                    tabIndex={-1}
+                    aria-hidden
+                    onClick={() => onSelect(d)}
+                    data-testid={tone ? "cal-tile" : undefined}
+                    data-tone={tone ?? undefined}
+                    className={cn(
+                      "grid h-10 place-items-center rounded-lg transition-transform active:scale-95 sm:h-12",
+                      tone === "confirmed" && "bg-brand text-brand-foreground",
+                      tone === "pending" && "border-2 border-dashed border-warning bg-warning/10 text-warning",
+                      tone === "planned" && "bg-primary/15 text-primary ring-1 ring-primary/40 ring-inset",
+                      tone === "done" && "bg-primary/30 text-primary-foreground",
+                      !tone && "border border-dashed border-border/70 bg-muted/20",
+                      sameDay(d, selected) && !tone && "border-primary/40"
+                    )}
+                  >
+                    {tone === "done" ? <Check className="size-3.5 text-primary" strokeWidth={3} /> : tone ? <Dumbbell className="size-3.5" /> : null}
+                  </button>
+                )
+              })}
+            </React.Fragment>
+          ))
+        )}
+      </div>
     </div>
+  )
+}
+
+/** Passgränsen (som på landningssidan): bokade/genomförda pass mot köpta, och Boka. */
+function SessionLimit({ trainerId, clientId, bookHref }: { trainerId: string; clientId: string; bookHref: string }) {
+  const { data } = useAppData()
+  const b = sessionBalance(data, trainerId, clientId)
+  if (b.paid <= 0) return null
+  const used = Math.min(b.used, b.paid)
+  const full = b.remaining <= 0
+  return (
+    <section className="space-y-3 rounded-3xl border border-border/70 bg-card p-4 shadow-card" data-testid="session-limit">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-sm font-semibold">Passgräns</p>
+        <p className="text-sm text-muted-foreground tabular">
+          <span className="text-2xl font-bold text-foreground">{used}</span> av {b.paid} pass bokade
+        </p>
+      </div>
+      {b.paid <= 12 ? (
+        <div aria-hidden className="flex gap-1.5">
+          {Array.from({ length: b.paid }, (_, i) => (
+            <span key={i} className={cn("h-2 flex-1 rounded-full", i < used ? (full ? "bg-warning" : "bg-brand") : "bg-muted")} />
+          ))}
+        </div>
+      ) : (
+        <div aria-hidden className="h-2 overflow-hidden rounded-full bg-muted">
+          <div className={cn("h-full rounded-full", full ? "bg-warning" : "bg-brand")} style={{ width: `${(used / b.paid) * 100}%` }} />
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">{full ? "Alla köpta pass är bokade – köp fler för att boka nya tider." : `${b.remaining} pass kvar att boka.`}</p>
+      <Button asChild className="h-11 w-full rounded-2xl bg-brand text-brand-foreground hover:bg-brand/90">
+        <Link href={bookHref}>
+          <CalendarPlus /> {full ? "Köp fler pass" : "Boka nästa pass"}
+        </Link>
+      </Button>
+    </section>
   )
 }
 

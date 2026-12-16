@@ -50,7 +50,7 @@ export function RequirePlus({
    * "preview" = suddig förhandsvisning med lås. "inline" = en diskret rad utan
    * förhandsvisning (för vyer som ska kännas rena, t.ex. startsidan).
    */
-  variant?: "preview" | "inline"
+  variant?: "preview" | "inline" | "teaser"
 }) {
   const { isPlus } = usePlus()
   const [open, setOpen] = React.useState(false)
@@ -68,6 +68,32 @@ export function RequirePlus({
           <Sparkles className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           <span className="min-w-0 flex-1 text-muted-foreground">{label}</span>
           <span className="shrink-0 text-xs font-medium text-primary">Plus</span>
+        </button>
+        <UpgradeDialog open={open} onOpenChange={setOpen} feature={feature} />
+      </div>
+    )
+  }
+  if (variant === "teaser") {
+    // v94: startsidan – en kompakt, suddig bricka som syns tydligt (inte gömd) och öppnar Plus.
+    return (
+      <div className={cn("relative isolate overflow-hidden rounded-2xl border border-border/70 bg-card", className)} data-testid="plus-lock" data-feature={feature} data-variant="teaser">
+        <div aria-hidden inert className="pointer-events-none h-40 overflow-hidden opacity-70 blur-[5px] select-none">
+          {children}
+        </div>
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="absolute inset-0 flex items-center gap-3 bg-gradient-to-r from-background/80 via-background/50 to-background/20 px-4 text-left transition-colors outline-none hover:from-background/70 focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={`${label} – lås upp med Coavira Plus`}
+        >
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-brand text-brand-foreground shadow-lg shadow-brand/30">
+            <Lock className="size-5" aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">{label}</span>
+            <span className="block text-xs text-muted-foreground">{feature === "sleep" ? "Sömnpoäng, faser och veckosnitt" : "Ingår i Coavira Plus"}</span>
+          </span>
+          <PlusBadge className="shrink-0" />
         </button>
         <UpgradeDialog open={open} onOpenChange={setOpen} feature={feature} />
       </div>

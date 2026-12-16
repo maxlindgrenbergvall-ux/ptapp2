@@ -49,25 +49,79 @@ export const HYROX_FORMATS: { key: HyroxFormat; label: string; description: stri
 ]
 
 export type SegmentKind = "run" | "station" | "roxzone"
-export type Segment = { kind: SegmentKind; label: string; detail?: string }
+export type Segment = { kind: SegmentKind; label: string; detail?: string; meters?: number }
 
-/** Passets delar i ordning. Med Roxzone mäts växlingen före och efter varje station för sig. */
-export function hyroxSegments(format: HyroxFormat, division: HyroxDivision, roxzone = false): Segment[] {
-  const stations =
+/**
+ * v94: upplägget som går att ändra – löpningar (meter) och stationer (namn och
+ * mängd; en Hyrox-station får vikten från divisionen). Delarna tas i ordning.
+ */
+export type PlanItem = { kind: "run"; meters: number } | { kind: "station"; name: string; amount: string; station?: HyroxStation["key"] }
+
+export const RUN_DISTANCES = [200, 400, 500, 800, 1000, 1500, 2000] as const
+export const MAX_PLAN_ITEMS = 24
+
+/** 1000 → "1 km", 500 → "500 m", 1500 → "1,5 km". */
+export const runDetail = (m: number) => (m >= 1000 ? `${String(m / 1000).replace(".", ",")} km` : `${m} m`)
+
+export const stationItem = (key: HyroxStation["key"]): PlanItem => {
+  const s = HYROX_STATIONS.find((x) => x.key === key)!
+  return { kind: "station", name: s.name, amount: s.amount, station: s.key }
+}
+
+/** Upplägget för ett färdigt format. */
+export function hyroxPlan(format: HyroxFormat): PlanItem[] {
+  const stations: PlanItem[] =
     format === "full"
-      ? HYROX_STATIONS
+      ? HYROX_STATIONS.map((s) => stationItem(s.key))
       : format === "half"
-        ? HYROX_STATIONS.slice(0, 4)
-        : [HYROX_STATIONS[1], HYROX_STATIONS[7], HYROX_STATIONS[1], HYROX_STATIONS[7]].map((s) => (s.key === "wall_balls" ? { ...s, amount: "50 reps" } : { ...s, amount: "50 m" }))
+        ? HYROX_STATIONS.slice(0, 4).map((s) => stationItem(s.key))
+        : (["sled_push", "wall_balls", "sled_push", "wall_balls"] as const).map((k) => ({ ...stationItem(k), amount: k === "wall_balls" ? "50 reps" : "50 m" }))
+  return stations.flatMap((st) => [{ kind: "run", meters: 1000 } as PlanItem, st])
+}
+
+/** Delarna att ta tid på. Med Roxzone mäts växlingen före och efter varje station för sig. */
+export function planSegments(plan: PlanItem[], division: HyroxDivision, roxzone = false): Segment[] {
   const out: Segment[] = []
-  stations.forEach((s, i) => {
-    out.push({ kind: "run", label: `Löpning ${i + 1}`, detail: "1 km" })
+  let run = 0
+  for (const item of plan) {
+    if (item.kind === "run") {
+      run++
+      out.push({ kind: "run", label: `Löpning ${run}`, detail: runDetail(item.meters), meters: item.meters })
+      continue
+    }
+    const load = item.station ? HYROX_STATIONS.find((s) => s.key === item.station)?.load[division] : undefined
     if (roxzone) out.push({ kind: "roxzone", label: "Roxzone in" })
-    const load = s.load[division]
-    out.push({ kind: "station", label: s.name, detail: [s.amount, load].filter(Boolean).join(" · ") })
+    out.push({ kind: "station", label: item.name.trim() || "Station", detail: [item.amount.trim(), load].filter(Boolean).join(" · ") || undefined })
     if (roxzone) out.push({ kind: "roxzone", label: "Roxzone ut" })
-  })
+  }
   return out
+}
+
+/** Passets delar i ordning för ett färdigt format. */
+export function hyroxSegments(format: HyroxFormat, division: HyroxDivision, roxzone = false): Segment[] {
+  return planSegments(hyroxPlan(format), division, roxzone)
+}
+
+/** Flytta en del ett steg upp (−1) eller ned (+1). */
+export function movePlanItem(plan: PlanItem[], index: number, dir: -1 | 1): PlanItem[] {
+  const to = index + dir
+  if (to < 0 || to >= plan.length) return plan
+  const next = [...plan]
+  ;[next[index], next[to]] = [next[to], next[index]]
+  return next
+}
+
+/** Sparat upplägg från webbläsaren – rensar bort trasiga delar. */
+export function sanitizePlan(raw: unknown): PlanItem[] | null {
+  if (!Array.isArray(raw)) return null
+  const keys = new Set(HYROX_STATIONS.map((s) => s.key))
+  const items = raw.flatMap((x): PlanItem[] => {
+    if (x && x.kind === "run" && Number.isFinite(x.meters) && x.meters > 0 && x.meters <= 10_000) return [{ kind: "run", meters: Math.round(x.meters) }]
+    if (x && x.kind === "station" && typeof x.name === "string" && typeof x.amount === "string")
+      return [{ kind: "station", name: x.name.slice(0, 40), amount: x.amount.slice(0, 30), ...(keys.has(x.station) ? { station: x.station } : {}) }]
+    return []
+  })
+  return items.length ? items.slice(0, MAX_PLAN_ITEMS) : null
 }
 
 export type HyroxSummary = {
@@ -76,7 +130,7 @@ export type HyroxSummary = {
   stationSec: number
   roxzoneSec: number
   runs: number
-  /** Snittid per km löpning (1 km per löpning). */
+  /** Snittid per km löpning (efter distansen; utan distans räknas 1 km per löpning). */
   avgRunSec: number | null
   /** Löpningen som gick långsammast – visar var tröttheten slår till. */
   slowestRun: { label: string; sec: number } | null
@@ -100,7 +154,7 @@ export function summarize(segments: Segment[], splitsSec: number[]): HyroxSummar
     stationSec: sum("station"),
     roxzoneSec: sum("roxzone"),
     runs: runs.length,
-    avgRunSec: runs.length ? Math.round(sum("run") / runs.length) : null,
+    avgRunSec: runs.length ? Math.round(sum("run") / (runs.every((r) => r.meters) ? runs.reduce((a, r) => a + r.meters!, 0) / 1000 : runs.length)) : null,
     slowestRun: slowR ? { label: slowR.label, sec: slowR.sec } : null,
     slowestStation: slowS ? { label: slowS.label, sec: slowS.sec } : null,
     runFadeSec: runs.length >= 2 ? runs.at(-1)!.sec - runs[0].sec : null,

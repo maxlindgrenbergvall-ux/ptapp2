@@ -34,7 +34,7 @@ await p.waitForSelector("text=Dagens träning")
 // ------------------------------------------------ 5a. Nästa pass (demo) ---
 const card = p.locator("[data-testid=next-workout-card]")
 await card.waitFor()
-check((await p.locator("[data-testid=next-workout]").innerText()).includes("Nästa pass"), "startsidan har en tydlig knapp: Nästa pass")
+check((await p.locator("[data-testid=next-workout]").innerText()).includes("Starta pass"), "startsidan har en tydlig knapp: Starta pass (v94)")
 check((await p.locator("[data-testid=next-workout-day]").innerText()) === "Pull", "demo: Pull står på tur i PPL")
 const nb = await p.locator("[data-testid=next-workout]").boundingBox()
 check(nb.height >= 52 && nb.width >= 320, `knappen är stor och framträdande (${Math.round(nb.width)}×${Math.round(nb.height)})`)

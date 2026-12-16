@@ -1,7 +1,7 @@
 import { addRestDay, isRestDay, moveSplitDay, nextDayIndex as nextIdx, removeRestDay, reorderSplitDays, restDay, withRestDays } from "../src/lib/active-split"
 // Enhetstest för det aktiva träningsschemat (v43): "Nästa pass", rotation och veckans pass.
 //   npx tsx --tsconfig tsconfig.json e2e/active-split.unit.ts
-import { advanceSplit, nextDayIndex, nextSplitAction, suggestedDaysPerWeek, weekProgress, weekStart } from "@/lib/active-split"
+import { advanceSplit, nextDayIndex, nextSplitAction, suggestedDaysPerWeek, todayTraining, weekProgress, weekStart } from "@/lib/active-split"
 import type { ActiveSplit, ScheduledWorkout } from "@/types/domain"
 
 let failed = 0
@@ -82,6 +82,23 @@ check(suggestedDaysPerWeek(3) === 3 && suggestedDaysPerWeek(6) === 5 && suggeste
   v(nextIdx({ days: s.days, nextDay: 0 }) === 1, "Nästa pass hoppar över vilodagar")
   const allRest = { days: [restDay(), restDay()], nextDay: 0 }
   v(nextIdx(allRest) === null, "bara vilodagar: inget pass på tur")
+}
+
+// ---- v94: pass eller vilodag idag (startsidan) ---
+{
+  const rest = { name: "Vila", focus: "", exercises: [], rest: true }
+  // Push · Vila · Pull · Vila · Legs · Vila · Vila. Push gjordes måndag 2026-11-02 → Vila står på tur.
+  const ppl: ActiveSplit = { ...split, days: [split.days[0], rest, split.days[1], rest, split.days[2], rest, rest], nextDay: 1, currentWorkoutId: "p1" }
+  const push = { ...w("p1", "completed", "2026-11-02") }
+  check(todayTraining(undefined, [], "2026-11-03").kind === "train", "utan upplägg: inget vilodagsläge")
+  check(todayTraining(ppl, [push], "2026-11-02").kind === "done", "passet gjort idag: klart för idag")
+  const t1 = todayTraining(ppl, [push], "2026-11-03")
+  check(t1.kind === "rest" && t1.reason === "split", "dagen efter Push: vilodag enligt upplägget")
+  check(todayTraining(ppl, [push], "2026-11-04").kind === "train", "dagen därpå: Pull står på tur")
+  check(todayTraining({ ...ppl, days: [split.days[0], split.days[1]], nextDay: 1 }, [push], "2026-11-03").kind === "train", "utan vilodagar: pass varje dag")
+  const goal = todayTraining({ ...ppl, daysPerWeek: 2 }, [push, w("p0", "completed", "2026-11-01"), w("x", "completed", "2026-11-03")].map((x) => ({ ...x, date: x.id === "p0" ? "2026-11-02" : x.date })), "2026-11-05")
+  check(goal.kind === "rest" && goal.reason === "week_goal", "veckans mål nått: vilodag")
+  check(todayTraining({ ...ppl, currentWorkoutId: "o1" }, [w("o1", "in_progress", "2026-11-02")], "2026-11-03").kind === "train", "påbörjat pass går före vilodagen")
 }
 
 console.log(failed ? `\n${failed} fel` : "\nSCHEMAT GODKÄNT")

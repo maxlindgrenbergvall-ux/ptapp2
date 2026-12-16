@@ -585,6 +585,28 @@ Varukorgen och köpdialogen visar *Serviceavgift (5 %)* eller *Serviceavgift (10
 - **Kontroll före inloggning:** appen kontrollerar igen innan webbläsaren öppnas, och visar annars ett vänligt fel med hänvisning till e-post och lösenord.
 - **Ingen uppkoppling:** går inställningarna inte att läsa visas båda knapparna som förut.
 
+## Nytt i v94: ny hemskärm, kalender som på landningssidan och eget Hyrox-upplägg
+
+- **Hemskärmen (Idag) i fem steg:**
+  1. **Dagens träning:** med ett upplägg visas dagens pass och en stor "Starta pass", eller "Vilodag idag"/"Dagens pass är klart" med en lugn "Träna ändå". Vilodagen räknas fram av veckans mål (dagar/vecka) eller av vilodagarna i upplägget, i dagar efter senaste passet (`todayTraining` i `src/lib/active-split.ts`). Utan upplägg finns bara "Logga eget pass" och en väg till uppläggen. Pass som PT:n lagt in idag visas under.
+  2. **Kostcirkeln:** som på landningssidan, en ring med dagens kalorier mot målet ("kvar") och staplar för Protein, Kolhydrater och Fett.
+  3. Vatten.
+  4. Aktivitet.
+  5. **Sömn** (Coavira Plus). Utan Plus visas en kompakt, suddig bricka med lås, som syns tydligt men inte tar över.
+- **Veckoremsan:** planerade dagar har en ring, som i landningssidans telefon.
+- **Kalendern (Mina pass):** byggd som kalendern på landningssidan.
+  - Panelen "Den här veckan" har vecka/lista som pill-växel.
+  - Veckorutnätet har en rad per starttid plus raden "Eget". Bokade pass är limegröna brickor, väntande har streckad gul kant och genomförda har en bock.
+  - Kortet "Passgräns" visar bokade pass mot köpta, med en Boka-knapp.
+  - Dra-och-släpp till en dag och svep mellan veckor fungerar som förut.
+- **Hyrox:**
+  - Upplägget går att ändra under "Ändra upplägg": distans per löpning, namn och mängd per station (Hyrox-stationer får vikten från divisionen), flytta, ta bort och lägga till löpningar och stationer (även egna övningar).
+  - Ändringarna sparas som "Eget upplägg".
+  - Snittfarten räknas på verklig distans.
+  - Hyrox-tidtagningen nås direkt från hemskärmen ("Hyrox-tid" i träningsbrickan).
+
+**Migration:** ingen · **Tester:** `e2e/v94-hemskarm.test.mjs`, `e2e/hyrox.unit.ts`, `e2e/active-split.unit.ts`
+
 ## Nytt i v93: Hyrox, snabbare CRM, nya målgrafer och en notis per möte
 
 - **Slack, bara kalendern:** notisen från CRM:et (v92) är borttagen, så samma möte gav två notiser. Nu är kalendern enda källan. Så fort ett framtida möte har en **extern gäst** (någon utanför coavira-adresserna) skickas "📅 Möte inlagt i kalendern". Det gäller även när kunden bjuds in i efterhand till ett gammalt möte, eftersom boten tittar på när händelsen senast ändrades. Interna möten ger ingen notis. Varje kalenderhändelse pingas en gång, och möten som redan pingats av v92 pingas inte igen. `SLACK_CALENDAR_PINGS=off` stänger av notisen.

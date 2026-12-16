@@ -76,7 +76,7 @@ await p.goto(base + "/klient")
 await p.waitForSelector("[data-testid=nutrition-shortcut]")
 check((await p.locator("[data-testid=nutrition-lock]").count()) === 0, "ingen stor kostbetalvägg på startsidan")
 const sleepLock = p.locator("[data-testid=plus-lock][data-feature=sleep]")
-check((await sleepLock.boundingBox()).height < 80, "sömnlåset är en diskret rad, ingen suddig betalvägg")
+check((await sleepLock.getAttribute("data-variant")) === "teaser" && (await sleepLock.boundingBox()).height < 200, "v94: sömnen är en kompakt suddig bricka med Plus-lås (syns, men tar inte över)")
 await p.screenshot({ path: `${out}/v24-idag-utan-betalvagg.png`, fullPage: true })
 
 // ------------------------------------------------ 4. nyckeltal (gratis) ---
