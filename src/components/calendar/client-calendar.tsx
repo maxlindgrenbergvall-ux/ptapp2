@@ -23,6 +23,8 @@ import * as React from "react"
 import { toast } from "sonner"
 
 import { CalendarSyncButton } from "@/components/calendar/calendar-sync-dialog"
+import { busyOnDay, busyRange, useExternalEvents } from "@/components/calendar/external-calendar"
+import type { BusyEvent } from "@/lib/calendar/external"
 import { WorkoutHistoryDialog } from "@/components/workouts/workout-history-dialog"
 import { MoveWorkoutButton, useMoveWorkout } from "@/components/workouts/move-workout"
 import { canMove } from "@/lib/workout-move"
@@ -100,6 +102,10 @@ export function ClientCalendar() {
     e.kind === "event" ? upcomingEvents.includes(e.event) : e.workout.status !== "completed" && parseISODate(e.workout.date) >= today
   )
   const dayEntries = entries.filter((e) => sameDay(e.at, selected))
+  // v95: händelser ur din egen kalender (läses via din hemliga iCal-länk) visas som grå "upptaget".
+  const weekStart = startOfWeek(selected)
+  const busy = useExternalEvents(weekStart, addDays(weekStart, 7))
+  const dayBusy = busy.events.filter((b) => busyOnDay(b, selected))
   const nextAfter = upcoming.find((e) => startOfDay(e.at) > selected)
 
   const past = events
@@ -202,7 +208,7 @@ export function ClientCalendar() {
             if (moveTo(workout, date)) setSelected(startOfDay(parseISODate(date)))
           }}
         >
-          <WeekSlider selected={selected} onSelect={setSelected} entries={entries} />
+          <WeekSlider selected={selected} onSelect={setSelected} entries={entries} busy={busy.events} />
           <section
             key={localISODate(selected)}
             aria-label={formatDayLong(selected)}
@@ -211,6 +217,12 @@ export function ClientCalendar() {
             <h2 className="text-sm font-semibold text-muted-foreground">
               {sameDay(selected, now) ? `Idag · ${formatDayLong(selected)}` : sameDay(selected, addDays(now, 1)) ? `Imorgon · ${formatDayLong(selected)}` : formatDayLong(selected)}
             </h2>
+            {dayBusy.length > 0 && <BusyList events={dayBusy} day={selected} />}
+            {busy.error && (
+              <p className="text-xs text-muted-foreground" data-testid="ext-cal-load-error">
+                Din kalender kunde inte läsas just nu: {busy.error}
+              </p>
+            )}
             {dayEntries.length === 0 ? (
               <div className="space-y-3 rounded-2xl border border-dashed p-5 text-center text-sm text-muted-foreground">
                 <p>Inga pass den här dagen.</p>
@@ -299,13 +311,33 @@ type Tone = "planned" | "pending" | "confirmed" | "done"
 const toneOf = (e: Entry): Tone =>
   e.kind === "workout" ? (e.workout.status === "completed" ? "done" : "planned") : e.event.status === "completed" ? "done" : e.event.status === "pending" ? "pending" : "confirmed"
 
+/** v95: dagens händelser ur din egen kalender – grå, bara att läsa. */
+function BusyList({ events, day }: { events: BusyEvent[]; day: Date }) {
+  return (
+    <ul className="space-y-1.5" aria-label="Din kalender" data-testid="ext-cal-day">
+      {events.map((b, i) => {
+        const { start, end } = busyRange(b)
+        const time = b.allDay ? "Heldag" : sameDay(start, day) ? formatTimeRange(start, end) : `${formatDayShort(start)} – ${formatTimeRange(start, end).split("–")[1] ?? ""}`
+        return (
+          <li key={`${b.start}-${i}`} className="flex items-center gap-3 rounded-xl border border-dashed bg-muted/40 px-3 py-2 text-sm text-muted-foreground" data-testid="ext-cal-event">
+            <CalendarDays className="size-4 shrink-0" aria-hidden />
+            <span className="w-24 shrink-0 text-xs tabular">{time}</span>
+            <span className="min-w-0 flex-1 truncate text-foreground/80">{b.title || "Upptagen"}</span>
+            <span className="shrink-0 text-[10px] tracking-wide uppercase">Din kalender</span>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 /**
  * Veckan som på landningssidan (v94): dagknappar överst (svep eller pilar byter
  * vecka, ett pass kan dras till en dag) och under dem ett rutnät med en rad per
  * starttid. Bokade pass är limegröna brickor, väntande har streckad gul kant,
  * egna pass utan tid ligger på raden "Eget". Ett tryck på en bricka väljer dagen.
  */
-function WeekSlider({ selected, onSelect, entries }: { selected: Date; onSelect: (d: Date) => void; entries: Entry[] }) {
+function WeekSlider({ selected, onSelect, entries, busy = [] }: { selected: Date; onSelect: (d: Date) => void; entries: Entry[]; busy?: BusyEvent[] }) {
   const monday = startOfWeek(selected)
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i))
   const today = startOfDay(new Date())
@@ -411,7 +443,33 @@ function WeekSlider({ selected, onSelect, entries }: { selected: Date; onSelect:
             )
           })}
         </ol>
-        {rows.length === 0 ? (
+        {busy.length > 0 && (
+          <>
+            <span className="self-center text-[10px] text-muted-foreground" aria-hidden>
+              Möten
+            </span>
+            {days.map((d) => {
+              const n = busy.filter((b) => busyOnDay(b, d)).length
+              return (
+                <button
+                  key={d.toISOString()}
+                  type="button"
+                  tabIndex={-1}
+                  aria-hidden
+                  onClick={() => onSelect(d)}
+                  data-testid={n ? "cal-busy" : undefined}
+                  className={cn(
+                    "grid h-8 place-items-center rounded-lg text-[11px] font-semibold tabular transition-transform active:scale-95",
+                    n ? "bg-muted text-muted-foreground ring-1 ring-border ring-inset" : "border border-dashed border-border/50"
+                  )}
+                >
+                  {n || null}
+                </button>
+              )
+            })}
+          </>
+        )}
+        {rows.length === 0 && busy.length === 0 ? (
           <p className="col-span-8 mt-1 rounded-xl border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">Inga pass den här veckan</p>
         ) : (
           rows.map((row) => (
