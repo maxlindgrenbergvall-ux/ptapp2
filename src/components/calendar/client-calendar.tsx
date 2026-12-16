@@ -23,8 +23,8 @@ import * as React from "react"
 import { toast } from "sonner"
 
 import { CalendarSyncButton } from "@/components/calendar/calendar-sync-dialog"
-import { busyOnDay, busyRange, useExternalEvents } from "@/components/calendar/external-calendar"
-import type { BusyEvent } from "@/lib/calendar/external"
+import { DeviceCalendarToggle, useDeviceCalendarStatus, useDeviceEvents } from "@/components/calendar/device-calendar"
+import { busyOnDay, busyRange, type BusyEvent } from "@/lib/native/device-calendar"
 import { WorkoutHistoryDialog } from "@/components/workouts/workout-history-dialog"
 import { MoveWorkoutButton, useMoveWorkout } from "@/components/workouts/move-workout"
 import { canMove } from "@/lib/workout-move"
@@ -102,10 +102,11 @@ export function ClientCalendar() {
     e.kind === "event" ? upcomingEvents.includes(e.event) : e.workout.status !== "completed" && parseISODate(e.workout.date) >= today
   )
   const dayEntries = entries.filter((e) => sameDay(e.at, selected))
-  // v95: händelser ur din egen kalender (läses via din hemliga iCal-länk) visas som grå "upptaget".
+  // v95: möten ur telefonens kalender (i appen, efter ett tryck) visas som grå "upptaget".
   const weekStart = startOfWeek(selected)
-  const busy = useExternalEvents(weekStart, addDays(weekStart, 7))
-  const dayBusy = busy.events.filter((b) => busyOnDay(b, selected))
+  const deviceCal = useDeviceCalendarStatus()
+  const busy = useDeviceEvents(weekStart, addDays(weekStart, 7), deviceCal.on)
+  const dayBusy = busy.filter((b) => busyOnDay(b, selected))
   const nextAfter = upcoming.find((e) => startOfDay(e.at) > selected)
 
   const past = events
@@ -208,7 +209,8 @@ export function ClientCalendar() {
             if (moveTo(workout, date)) setSelected(startOfDay(parseISODate(date)))
           }}
         >
-          <WeekSlider selected={selected} onSelect={setSelected} entries={entries} busy={busy.events} />
+          <WeekSlider selected={selected} onSelect={setSelected} entries={entries} busy={busy} />
+          <DeviceCalendarToggle status={deviceCal} />
           <section
             key={localISODate(selected)}
             aria-label={formatDayLong(selected)}
@@ -218,11 +220,6 @@ export function ClientCalendar() {
               {sameDay(selected, now) ? `Idag · ${formatDayLong(selected)}` : sameDay(selected, addDays(now, 1)) ? `Imorgon · ${formatDayLong(selected)}` : formatDayLong(selected)}
             </h2>
             {dayBusy.length > 0 && <BusyList events={dayBusy} day={selected} />}
-            {busy.error && (
-              <p className="text-xs text-muted-foreground" data-testid="ext-cal-load-error">
-                Din kalender kunde inte läsas just nu: {busy.error}
-              </p>
-            )}
             {dayEntries.length === 0 ? (
               <div className="space-y-3 rounded-2xl border border-dashed p-5 text-center text-sm text-muted-foreground">
                 <p>Inga pass den här dagen.</p>
@@ -314,16 +311,15 @@ const toneOf = (e: Entry): Tone =>
 /** v95: dagens händelser ur din egen kalender – grå, bara att läsa. */
 function BusyList({ events, day }: { events: BusyEvent[]; day: Date }) {
   return (
-    <ul className="space-y-1.5" aria-label="Din kalender" data-testid="ext-cal-day">
+    <ul className="space-y-1.5" aria-label="Din kalender" data-testid="device-cal-day">
       {events.map((b, i) => {
         const { start, end } = busyRange(b)
         const time = b.allDay ? "Heldag" : sameDay(start, day) ? formatTimeRange(start, end) : `${formatDayShort(start)} – ${formatTimeRange(start, end).split("–")[1] ?? ""}`
         return (
-          <li key={`${b.start}-${i}`} className="flex items-center gap-3 rounded-xl border border-dashed bg-muted/40 px-3 py-2 text-sm text-muted-foreground" data-testid="ext-cal-event">
+          <li key={`${b.start}-${i}`} className="flex items-center gap-3 rounded-xl border border-dashed bg-muted/40 px-3 py-2 text-sm text-muted-foreground" data-testid="device-cal-event">
             <CalendarDays className="size-4 shrink-0" aria-hidden />
-            <span className="w-24 shrink-0 text-xs tabular">{time}</span>
+            <span className="w-[5.5rem] shrink-0 text-xs tabular">{time}</span>
             <span className="min-w-0 flex-1 truncate text-foreground/80">{b.title || "Upptagen"}</span>
-            <span className="shrink-0 text-[10px] tracking-wide uppercase">Din kalender</span>
           </li>
         )
       })}

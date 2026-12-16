@@ -14,6 +14,7 @@ dependencies {
     implementation project(':capacitor-local-notifications')
     implementation project(':capacitor-push-notifications')
     implementation project(':capgo-capacitor-health')
+    implementation project(':ebarooni-capacitor-calendar')
     implementation project(':revenuecat-purchases-capacitor')
 
 }

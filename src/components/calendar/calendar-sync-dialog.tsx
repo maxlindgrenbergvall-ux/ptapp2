@@ -4,14 +4,12 @@ import { CalendarSync, Check, Copy, Download, ExternalLink, RefreshCw, ShieldAle
 import * as React from "react"
 import { toast } from "sonner"
 
-import { ExternalCalendarSection } from "@/components/calendar/external-calendar"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { confirmDialog } from "@/components/ui/confirm"
 import { BRAND } from "@/lib/brand"
-import { cn } from "@/lib/utils"
 import { buildIcs, icsTitle, subscribeLinks, type IcsEvent } from "@/lib/calendar/ics"
 import { useAppData } from "@/lib/data/store"
 import { getSupabase } from "@/lib/supabase/client"
@@ -27,9 +25,6 @@ export function CalendarSyncButton({ className }: { className?: string }) {
   const [open, setOpen] = React.useState(false)
   const [state, setState] = React.useState<{ status: "idle" | "loading" | "ready" | "error"; url?: string }>({ status: "idle" })
   const [copied, setCopied] = React.useState(false)
-  // v95: två riktningar – passen ut till kalendern, eller din kalender in i appen (klienter).
-  const [tab, setTab] = React.useState<"out" | "in">("out")
-  const canImport = me.role === "client"
   const name = `${BRAND.name}-pass`
 
   const load = React.useCallback(async (rotate = false) => {
@@ -59,37 +54,9 @@ export function CalendarSyncButton({ className }: { className?: string }) {
             <CalendarSync className="size-5 text-primary" /> Synka kalender
           </DialogTitle>
           <DialogDescription>
-            {tab === "in"
-              ? "Visa dina vanliga möten i Mina pass, så att du ser när du är upptagen innan du bokar."
-              : "Se dina pass i telefonens eller datorns kalender. Nya, flyttade och avbokade pass uppdateras automatiskt."}
+            Se dina pass i telefonens eller datorns kalender. Nya, flyttade och avbokade pass uppdateras automatiskt.
           </DialogDescription>
         </DialogHeader>
-        {canImport && (
-          <div role="tablist" aria-label="Riktning" className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1 text-sm">
-            {(
-              [
-                ["out", "Passen → din kalender"],
-                ["in", "Din kalender → appen"],
-              ] as const
-            ).map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                role="tab"
-                aria-selected={tab === k}
-                onClick={() => setTab(k)}
-                className={cn("min-h-9 rounded-full px-2 text-xs font-medium transition-colors", tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}
-                data-testid={`sync-tab-${k}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
-        {tab === "in" && canImport ? (
-          <ExternalCalendarSection />
-        ) : (
-        <>
 
         {mode === "supabase" ? (
           <section className="space-y-3" aria-label="Prenumerera">
@@ -192,8 +159,6 @@ export function CalendarSyncButton({ className }: { className?: string }) {
           </Button>
           <p className="px-1 text-xs text-muted-foreground">Fungerar i alla kalenderappar, men uppdateras inte om passen ändras.</p>
         </div>
-        </>
-        )}
       </DialogContent>
     </Dialog>
   )

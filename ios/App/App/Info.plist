@@ -73,6 +73,10 @@
 	</array>
 	<key>UIRequiresFullScreen</key>
 	<true/>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Coavira visar dina möten i Mina pass så att du ser när du är upptagen innan du bokar. Mötena stannar på telefonen och Coavira ändrar aldrig i din kalender.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Coavira visar dina möten i Mina pass så att du ser när du är upptagen innan du bokar. Mötena stannar på telefonen och Coavira ändrar aldrig i din kalender.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Coavira använder kameran för att skanna streckkoder på livsmedel, ta profilbild och för videosamtal med din PT.</string>
 	<key>NSHealthShareUsageDescription</key>

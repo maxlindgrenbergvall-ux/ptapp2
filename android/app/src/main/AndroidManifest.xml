@@ -44,6 +44,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Kamera: streckkodsscanner, profilbild och videosamtal. Mikrofon: samtal. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- v95: läser telefonens kalender (bara läsning) för "Visa min kalender" i Mina pass. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Push-notiser (Android 13+ frågar användaren först när push slås på i Inställningar). -->

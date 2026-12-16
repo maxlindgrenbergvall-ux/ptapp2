@@ -585,28 +585,16 @@ Varukorgen och köpdialogen visar *Serviceavgift (5 %)* eller *Serviceavgift (10
 - **Kontroll före inloggning:** appen kontrollerar igen innan webbläsaren öppnas, och visar annars ett vänligt fel med hänvisning till e-post och lösenord.
 - **Ingen uppkoppling:** går inställningarna inte att läsa visas båda knapparna som förut.
 
-## Nytt i v95: din egen kalender i appen (utan Google/Apple-inloggning)
+## Nytt i v95: dina möten i Mina pass (ett tryck i appen)
 
-- **Vad:** klienten kan visa sina vanliga möten i Mina pass. Dialogen "Synka kalender" har nu två flikar:
-  - "Passen → din kalender": iCal-flödet som förut.
-  - "Din kalender → appen": nytt.
-- **Hur:** klienten klistrar in kalenderns hemliga iCal-länk:
-  - Google: "Hemlig adress i iCal-format".
-  - Outlook: "Publicera kalender" → ICS.
-  - iCloud: "Offentlig kalender" → Dela länk.
-  - Dialogen har steg för varje tjänst. `webcal://` blir `https://`.
-- **Visning:** händelserna syns som grå brickor på raden "Möten" i veckorutnätet. Under vald dag syns de som grå rader ("Heldag" eller tid, titel, "Din kalender"). De går bara att läsa.
-- **Server:** `POST /api/calendar/external` hämtar och tolkar kalendern med ical.js (`src/lib/calendar/external-ics.ts`, server-only).
-  - Hanterar tidszoner, upprepningar, EXDATE, flyttade tillfällen och inställda möten.
-  - Tillåter bara https och värdarna calendar.google.com, outlook.*, *.icloud.com. Värden kontrolleras igen vid varje omdirigering (högst 3).
-  - Timeout 8 s, högst 3 MB, max 70 dagar per anrop, 60 anrop/timme.
-  - Svaren cachas i 5 minuter i minnet.
-- **Integritet:** länken sparas i tabellen `external_calendars`, som bara ägaren kan läsa (RLS). PT:n ser aldrig kalendern. I demoläget sparas länken bara i webbläsaren.
-- **Migrering:** `supabase/migrations/20261216000000_v95_external_calendar.sql`.
-- **Tester:**
-  - `supabase/tests/rls_v95.test.sql` (körs av `scripts/test-db.sh`).
-  - `NODE_OPTIONS=--conditions=react-server npx tsx --tsconfig tsconfig.json e2e/external-calendar.unit.ts`.
-  - `e2e/v95-extern-kalender.test.mjs`.
+- **Vad:** i appen finns knappen "Visa min kalender" under veckan i Mina pass. Telefonen frågar om lov, och sedan syns telefonens möten: iCloud, Google, Outlook och allt annat som redan finns i Kalender-appen.
+- **Hur det ser ut:** mötena syns som grå brickor på raden "Möten" i veckan. Under vald dag syns de som grå rader med tid eller "Heldag" och titel. "Dölj" stänger av. Inställda möten visas inte.
+- **Integritet:** appen bara läser kalendern och ändrar aldrig i den. Mötena stannar på telefonen: de skickas inte till servern, och PT:n ser dem aldrig. Ingen migrering behövs.
+- **Teknik:** pluginet `@ebarooni/capacitor-calendar` (8.12.1). Koden finns i `src/lib/native/device-calendar.ts` och `src/components/calendar/device-calendar.tsx`.
+  - iOS: `NSCalendarsFullAccessUsageDescription` och `NSCalendarsUsageDescription` i Info.plist.
+  - Android: `READ_CALENDAR`.
+  - **Kräver en ny appversion.** Webben och äldre appbyggen visar inget, eftersom knappen bara syns när pluginet finns i bygget.
+- **Test:** `e2e/v95-extern-kalender.test.mjs` simulerar appens brygga.
 
 ## Nytt i v94: ny hemskärm, kalender som på landningssidan och eget Hyrox-upplägg
 
