@@ -107,15 +107,6 @@ function ComingSoonDialog({ store, onClose }: { store: Store | null; onClose: ()
           </ul>
           <div className="flex flex-col gap-2 sm:flex-row">
             <a
-              href={LINKS.ptApply}
-              className={cn(
-                "inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-brand px-5 text-sm font-semibold text-brand-foreground transition-transform hover:-translate-y-0.5",
-                FOCUS
-              )}
-            >
-              Är du PT? Skapa konto
-            </a>
-            <a
               href={LINKS.supportEmail}
               className={cn(
                 "inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-5 text-sm font-semibold transition-colors hover:bg-white/[0.1]",

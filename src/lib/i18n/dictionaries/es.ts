@@ -108,6 +108,7 @@ const es: Dictionary = {
       run_5k: "Running 5K",
       run_10k: "Running 10K",
       hybrid: "Híbrido Fuerza + Acondicionamiento",
+      hyrox_sc: "Hyrox Fuerza + Acondicionamiento",
     },
     desc: {
       ppl: "Tres sesiones a la semana: empuje, tirón y pierna. Cada músculo una vez por semana, con calidad.",
@@ -120,6 +121,7 @@ const es: Dictionary = {
       run_5k: "Tres salidas a la semana para el 5K: series, tempo y una tirada más larga y suave.",
       run_10k: "Cuatro salidas para el 10K: series, umbral, rodaje y tirada larga en Zona 2.",
       hybrid: "Fuerza y acondicionamiento en la misma semana: básicos pesados y un motor que aguante en Hyrox y en carrera.",
+      hyrox_sc: "Tres sesiones: fuerza pesada con estaciones EMOM, compromised running (1 km + estación por ronda) y fuerza con ergómetro.",
     },
     day: {
       hyrox_sim: "Simulación de carrera",
@@ -133,6 +135,9 @@ const es: Dictionary = {
       hybrid_upper: "Tren superior + motor",
       hybrid_lower: "Tren inferior + motor",
       hybrid_engine: "Acondicionamiento (estaciones)",
+      hx_emom: "Fuerza + EMOM",
+      hx_compromised: "Compromised running",
+      hx_engine: "Fuerza + motor",
     },
     focus: {
       hyrox_sim: "Carrera + estaciones por rondas",
@@ -146,6 +151,9 @@ const es: Dictionary = {
       hybrid_upper: "Press, tirón y ergómetro",
       hybrid_lower: "Sentadilla, peso muerto y trineo",
       hybrid_engine: "SkiErg, remo y wall balls",
+      hx_emom: "Sentadilla, peso muerto – luego 12 min EMOM",
+      hx_compromised: "4 rondas: 1 km + trineo + carga, por tiempo",
+      hx_engine: "Zancadas, tirones – luego SkiErg/remo",
     },
   },
   tips: {

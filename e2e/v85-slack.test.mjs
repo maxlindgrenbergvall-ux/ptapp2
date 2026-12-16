@@ -83,7 +83,11 @@ const EVENTS = {
     { id: "g-new-int", iCalUID: "uid-int@google.com", summary: "Planering", created: NEW, start: { dateTime: at(15, 0, 2) }, attendees: [{ email: "max@coavira.test", self: true }, { email: "simon@coavira.test" }] },
     // v92: inlagt för 20 timmar sedan (mötesboten kördes inte däremellan) – ska ändå ge en notis.
     { id: "g-old-ext", iCalUID: "uid-old@google.com", summary: "Intro med Kund Igår", created: new Date(Date.now() - 20 * 3_600_000).toISOString(), start: { dateTime: at(10, 0, 3) }, end: { dateTime: at(10, 30, 3) }, attendees: [{ email: "max@coavira.test", self: true }, { email: "kund@igar.test" }] },
-    { id: "g-leo", iCalUID: "uid-leo@google.com", summary: "Möte med Leo", created: NEW, start: { dateTime: at(9, 0, 1) }, end: { dateTime: at(9, 30, 1) }, hangoutLink: "https://meet.google.com/leo-leo-leo" },
+    { id: "g-leo", iCalUID: "uid-leo@google.com", summary: "Möte med Leo", created: NEW, start: { dateTime: at(9, 0, 1) }, end: { dateTime: at(9, 30, 1) }, hangoutLink: "https://meet.google.com/leo-leo-leo", attendees: [{ email: "max@coavira.test", self: true }, { email: "leo@lund.test" }] },
+    // v93: lagt in för en månad sedan, kunden bjöds in nyss (updated) – ska plinga.
+    { id: "g-later", iCalUID: "uid-later@google.com", summary: "Genomgång Gym Väst", created: new Date(Date.now() - 30 * 86_400_000).toISOString(), updated: NEW, start: { dateTime: at(11, 0, 5) }, end: { dateTime: at(11, 30, 5) }, attendees: [{ email: "max@coavira.test", self: true }, { email: "vd@gymvast.test" }] },
+    // v93: internt möte som nyss ändrades – ingen notis.
+    { id: "g-int-upd", iCalUID: "uid-int-upd@google.com", summary: "Sprintplanering", created: new Date(Date.now() - 30 * 86_400_000).toISOString(), updated: NEW, start: { dateTime: at(8, 0, 4) }, attendees: [{ email: "max@coavira.test", self: true }, { email: "simon@coavira.test" }] },
   ],
   "simon@coavira.test": [
     { id: "g-demo-simon", summary: "Demo med Gymkedjan", start: { dateTime: at(10) }, end: { dateTime: at(10, 30) } },
@@ -155,8 +159,7 @@ try {
       leads: [
         { id: "lead-sanna", name: "Sanna Samtal", gym: "SATS", city: "Malmö", meeting_at: at(11), owner_email: "simon@coavira.test", owner_name: "Simon", no_show: false },
         { id: "lead-leo", name: "Leo Imorgon", gym: null, city: "Lund", meeting_at: at(9, 0, 1), owner_email: "max@coavira.test", owner_name: "Max", no_show: false },
-        // v92: uppföljning i februari, bara bokad i CRM:et (finns inte i kalendern).
-        { id: "lead-feb", name: "Frida Februari", gym: "Nordic Wellness", city: "Uppsala", meeting_at: at(14, 0, 60), owner_email: "simon@coavira.test", owner_name: "Simon", no_show: false },
+
       ],
     }),
   })
@@ -176,8 +179,10 @@ try {
   // v86: notis när ett kundmöte läggs in i kalendern.
   const pings = posted("/hook").filter((m) => m.text.startsWith("📅 Möte inlagt i kalendern"))
   const pj = JSON.stringify(pings)
-  check(j1.bookings === 3 && pings.length === 3, "v86/v92: tre nya kundmöten i kalendern ger var sin notis", { bookings: j1.bookings, texts: pings.map((m) => m.text) })
+  check(j1.bookings === 4 && pings.length === 4, "v86/v93: fyra kundmöten med extern gäst ger var sin notis", { bookings: j1.bookings, texts: pings.map((m) => m.text) })
   check(pings.some((m) => m.text.includes("Intro med Kund Igår")), "v92: möte inlagt för 20 timmar sedan missas inte (mötesboten kördes sällan)")
+  check(pings.some((m) => m.text.includes("Genomgång Gym Väst")), "v93: kund inbjuden i efterhand till ett gammalt möte ger en notis")
+  check(!pings.some((m) => m.text.includes("Sprintplanering")), "v93: internt möte som ändrats ger ingen notis")
   check(pj.includes("Intro med Studio Puls") && pj.includes("Inte registrerat i CRM:et än") && pj.includes("Öppna i kalendern"), "v86: kundmöte utan lead – påminnelse om Boka samtal", pj)
   check(pj.includes("Samtal: Leo Imorgon (Lund)") && pj.includes("Registrerat i CRM:et") && pj.includes("Bokat av Max") && pj.includes("leo-leo-leo") && !pj.includes("Möte med Leo"), "v86: möte som hör till en lead visas med CRM:ets namn", pj)
   check(!pj.includes("Planering"), "v86: interna möten ger ingen notis")
@@ -186,23 +191,11 @@ try {
   const jb = await (await tick("?booking=latest")).json()
   const testPing = posted("/hook").at(-1)
   check(jb.booking?.result === "sent" && testPing.text.startsWith("📅 Möte inlagt i kalendern") && JSON.stringify(testPing).includes("🧪 Testutskick"), "v86: ?booking=latest skickar ett testutskick", jb)
-  check(jb.booking.diagnosis?.recent >= 3 && jb.booking.diagnosis.external === 2 && jb.booking.diagnosis.crm === 1 && !JSON.stringify(jb).includes("Leo") && !JSON.stringify(jb).includes("Studio"), "v86: diagnosen har antal men inga namn", jb.booking)
+  check(jb.booking.diagnosis?.recent >= 3 && jb.booking.diagnosis.external === 4 && jb.booking.diagnosis.crm === 1 && !JSON.stringify(jb).includes("Leo") && !JSON.stringify(jb).includes("Studio"), "v86: diagnosen har antal men inga namn", jb.booking)
   check((await state()).outbox.find((r) => r.dedupe_key === "crm:old").sent_at !== null, "gamla mötesposter markeras som skickade")
   const before = slack.length
   await tick()
   check(slack.length === before, "andra körningen postar ingenting nytt")
-
-  // -------------------------------------------- v92: bokat i CRM:et ---
-  const cb = await (await tick("?crm_booking=lead-feb")).json()
-  const febPing = posted("/hook").at(-1)
-  check(cb.crmBooking === "sent" && febPing.text.startsWith("📅 Möte bokat i CRM:et: Samtal: Frida Februari (Nordic Wellness, Uppsala)"), "v92: samtal bokat i CRM:et ger en notis direkt (utan kalendern)", { cb, text: febPing?.text })
-  check(JSON.stringify(febPing).includes("Bokat av Simon") && JSON.stringify(febPing).includes("Öppna i CRM") && !JSON.stringify(febPing).includes("@coavira.test"), "v92: notisen visar vem som bokade och länkar till CRM:et", febPing)
-  const n1 = slack.length
-  check((await (await tick("?crm_booking=lead-feb")).json()).crmBooking === "already" && slack.length === n1, "v92: samma bokning ger bara en notis")
-  check((await (await tick("?crm_booking=lead-leo")).json()).crmBooking === "already" && slack.length === n1, "v92: mötet som redan annonserats från kalendern ger ingen ny notis")
-  check((await (await tick("?crm_booking=okand")).json()).crmBooking === "none", "v92: lead utan kommande tid ger ingen notis")
-  await tick()
-  check(slack.length === n1, "v92: mötesboten skickar inte CRM-notisen en gång till")
 
   // -------------------------------------------------------- morgonrapport ---
   const jm = await (await tick("?report=morning")).json()

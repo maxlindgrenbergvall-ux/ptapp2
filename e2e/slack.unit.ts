@@ -287,8 +287,11 @@ check(safeEqual("abc", "abc") && !safeEqual("abc", "abd") && !safeEqual("abc", "
   const old: Meeting = { ...ext, id: "e3", created: "2026-12-08T05:00:00Z" }
   const past: Meeting = { ...ext, id: "e4", start: "2026-12-08T09:00:00Z" }
   const leadOnly: Meeting = { ...calOwner, id: "e5", created: "2026-12-08T09:55:00Z", external: false }
-  const got = bookingsToAnnounce([ext, internal, old, past, leadOnly, { ...ext, id: "e6", created: null }], [crm], now, 3 * H)
-  check(got.map((g) => g.meeting.id).join() === "e1,e5" && got[1].lead?.id === "l1" && got[0].lead === null, "notis: nya, framtida kundmöten (extern gäst eller lead)", got.map((g) => g.meeting.id))
+  // v93: kunden bjöds in i efterhand – händelsen är gammal men ändrades nyss.
+  const invitedLater: Meeting = { ...calOwner, id: "e7", uid: "u7", created: "2026-11-01T08:00:00Z", updated: "2026-12-08T09:58:00Z", external: true }
+  const got = bookingsToAnnounce([ext, internal, old, past, leadOnly, { ...ext, id: "e6", created: null }, invitedLater], [crm], now, 3 * H)
+  check(got.map((g) => g.meeting.id).join() === "e1,e7" && got[1].lead?.id === "l1" && got[0].lead === null, "v93: notis bara för kommande möten med extern gäst – även när kunden bjuds in i efterhand", got.map((g) => g.meeting.id))
+  check(!got.some((g) => g.meeting.id === "e5"), "v93: ett internt möte ger ingen notis även om det matchar en lead")
   const msg = bookingMessage({ meeting: { ...leadOnly, meetUrl: "https://meet.google.com/x", htmlUrl: "https://calendar.google.com/e5" }, lead: crm, who: ["Simon"], crmBase: "https://crm.coavira.fit" })
   const mj = JSON.stringify(msg)
   check(msg.text.startsWith("📅 Möte inlagt i kalendern: Samtal: Sanna Ström") && mj.includes("Registrerat i CRM:et") && mj.includes("Bokat av Simon") && mj.includes("Öppna i CRM") && mj.includes("Öppna i kalendern") && mj.includes("Videolänk"), "notisen visar CRM-namnet och länkar", msg)
@@ -304,9 +307,8 @@ check(safeEqual("abc", "abc") && !safeEqual("abc", "abd") && !safeEqual("abc", "
   const d = bookingDiagnosis([ext, internal, old, past, leadOnly], [crm], now, 3 * H)
   check(d.upcoming === 4 && d.recent === 3 && d.external === 1 && d.crm === 1, "diagnos: kommande, nyligen inlagda, externa, i CRM:et", d)
   check(JSON.stringify(bookingMessage({ meeting: ext, lead: null, who: [], crmBase: null, test: true })).includes("🧪 Testutskick"), "testutskicket är märkt")
-  // v92: notisen från CRM:et och från kalendern delar nyckel för samma samtal.
-  check(crmBookingKey(crm) === `crm_booked:${crm.leadId}:${Math.floor(Date.parse(crm.start) / 1000)}` && calendarBookingKey({ id: "e1", uid: "u@g" }) === "gcal_booked:u@g" && calendarBookingKey({ id: "e1" }) === "gcal_booked:e1", "v92: nycklar för bokningsnotisen")
-  check(bookingMessage({ meeting: crm, lead: crm, who: [], crmBase: null, viaCrm: true }).text.startsWith("📅 Möte bokat i CRM:et"), "v92: notis från CRM:et har egen rubrik")
+  check(crmBookingKey(crm) === `crm_booked:${crm.leadId}:${Math.floor(Date.parse(crm.start) / 1000)}` && calendarBookingKey({ id: "e1", uid: "u@g" }) === "gcal_booked:u@g" && calendarBookingKey({ id: "e1" }) === "gcal_booked:e1", "nycklar för bokningsnotisen")
+  check(eventToMeeting({ id: "y", summary: "M", start: { dateTime: T }, created: "2026-11-01T08:00:00Z", updated: "2026-12-08T09:58:00Z" }, "max")?.updated === "2026-12-08T09:58:00Z", "v93: ändringstiden följer med från kalendern")
 }
 
 console.log(failed ? `\n${failed} fel` : "\nAlla Slack-tester ok")

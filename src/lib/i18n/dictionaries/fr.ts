@@ -108,6 +108,7 @@ const fr: Dictionary = {
       run_5k: "Course 5 km",
       run_10k: "Course 10 km",
       hybrid: "Hybride Force + Cardio",
+      hyrox_sc: "Hyrox Force + Conditionnement",
     },
     desc: {
       ppl: "Trois séances par semaine : poussée, tirage, jambes. Chaque muscle une fois par semaine, avec qualité.",
@@ -120,6 +121,7 @@ const fr: Dictionary = {
       run_5k: "Trois sorties par semaine pour le 5 km : fractionné, tempo et une sortie plus longue et facile.",
       run_10k: "Quatre sorties pour le 10 km : fractionné, seuil, footing et sortie longue en endurance fondamentale.",
       hybrid: "Force et cardio la même semaine : des charges lourdes et un moteur qui tient en Hyrox comme en course.",
+      hyrox_sc: "Trois séances : charges lourdes avec stations en EMOM, compromised running (1 km + station par tour) et force avec ergomètre.",
     },
     day: {
       hyrox_sim: "Simulation de course",
@@ -133,6 +135,9 @@ const fr: Dictionary = {
       hybrid_upper: "Haut du corps + moteur",
       hybrid_lower: "Bas du corps + moteur",
       hybrid_engine: "Cardio (ateliers)",
+      hx_emom: "Force + EMOM",
+      hx_compromised: "Compromised running",
+      hx_engine: "Force + moteur",
     },
     focus: {
       hyrox_sim: "Course + ateliers en tours",
@@ -146,6 +151,9 @@ const fr: Dictionary = {
       hybrid_upper: "Développé, tirage et ergo",
       hybrid_lower: "Squat, soulevé de terre et traîneau",
       hybrid_engine: "SkiErg, rameur et wall balls",
+      hx_emom: "Squat, soulevé de terre – puis 12 min EMOM",
+      hx_compromised: "4 tours : 1 km + traîneau + portage, chronométré",
+      hx_engine: "Fentes, tirages – puis SkiErg/rameur",
     },
   },
   tips: {

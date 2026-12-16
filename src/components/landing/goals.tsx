@@ -50,7 +50,7 @@ import {
 } from "lucide-react"
 import * as React from "react"
 
-import { LINKS } from "@/components/landing/links"
+import { PT_APPLY_PROPS } from "@/components/landing/links"
 import { StoreBadges } from "@/components/landing/store-badges"
 import { EASE, FloatingBadge, GlassCard, GlowOrb, GradientText, PhoneFrame, Reveal, ScrollRise, Section } from "@/components/landing/primitives"
 import { INTERESTS, formatSeconds, metricsFor, type InterestDef, type MetricDef } from "@/lib/interests"
@@ -733,7 +733,7 @@ function GoalCta({ role }: { role: Role }) {
         >
           {role === "pt" ? (
             <a
-              href={LINKS.ptApply}
+              {...PT_APPLY_PROPS}
               className={cn(
                 "group relative inline-flex h-14 w-full shrink-0 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-7 text-base font-semibold transition-[background-color,border-color,translate] duration-300 hover:-translate-y-0.5 hover:border-white/25 hover:bg-white/[0.1] sm:w-auto",
                 FOCUS_RING

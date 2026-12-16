@@ -125,6 +125,7 @@ await p.screenshot({ path: `${out}/v60-byggare-klient.png` })
 
 // ------------------------------------------------- 3. passbyggaren (PT) ---
 await p.goto(base + "/pt/pass")
+await p.click("[data-testid=plan-tips-toggle]") // v93: PT:ns upplägg ligger i tipsbrickan
 await p.click("[data-testid=split-ppl]")
 await p.waitForSelector("[data-testid=split-exercise]")
 const ptRow = p.locator("[data-testid=split-exercise]").first()

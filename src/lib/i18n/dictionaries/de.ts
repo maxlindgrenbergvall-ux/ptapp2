@@ -108,6 +108,7 @@ const de: Dictionary = {
       run_5k: "5 km Laufen",
       run_10k: "10 km Laufen",
       hybrid: "Hybrid Kraft + Kondition",
+      hyrox_sc: "Hyrox Kraft + Kondition",
     },
     desc: {
       ppl: "Drei Einheiten pro Woche: Drücken, Ziehen, Beine. Jeder Muskel einmal pro Woche, mit hoher Qualität.",
@@ -120,6 +121,7 @@ const de: Dictionary = {
       run_5k: "Drei Läufe pro Woche für die 5 km: Intervalle, Tempo und ein längerer lockerer Lauf.",
       run_10k: "Vier Läufe für die 10 km: Intervalle, Schwelle, Dauerlauf und langer Lauf in der Grundlagenausdauer.",
       hybrid: "Kraft und Kondition in derselben Woche: schwere Grundübungen plus ein Motor, der bei Hyrox und beim Laufen hält.",
+      hyrox_sc: "Drei Einheiten: schwere Grundübungen mit EMOM-Stationen, Compromised Running (1 km + Station pro Runde) und Kraft mit Ergometer.",
     },
     day: {
       hyrox_sim: "Race-Simulation",
@@ -133,6 +135,9 @@ const de: Dictionary = {
       hybrid_upper: "Oberkörper + Motor",
       hybrid_lower: "Unterkörper + Motor",
       hybrid_engine: "Kondition (Stationen)",
+      hx_emom: "Kraft + EMOM",
+      hx_compromised: "Compromised Running",
+      hx_engine: "Kraft + Motor",
     },
     focus: {
       hyrox_sim: "Laufen + Stationen in Runden",
@@ -146,6 +151,9 @@ const de: Dictionary = {
       hybrid_upper: "Drücken, Ziehen und Ergometer",
       hybrid_lower: "Kniebeuge, Kreuzheben und Schlitten",
       hybrid_engine: "SkiErg, Rudern und Wall Balls",
+      hx_emom: "Kniebeuge, Kreuzheben – dann 12 min EMOM",
+      hx_compromised: "4 Runden: 1 km + Schlitten + Tragen, auf Zeit",
+      hx_engine: "Ausfallschritte, Klimmzüge – dann SkiErg/Rudern",
     },
   },
   tips: {

@@ -16,7 +16,7 @@
  *   Klient  "Använd upplägget" – blir det aktiva schemat (Nästa pass).
  *   PT      Tilldela till klient (en eller flera aktiva klienter) eller Spara som PT-mall.
  */
-import { ArrowLeft, ArrowRight, Check, LayoutTemplate, Link2, Moon, PencilLine, Play, Plus, RefreshCw, SlidersHorizontal, Trash2, Unlink, UserRoundCheck, Users } from "lucide-react"
+import { ArrowLeft, ArrowRight, Check, ChevronDown, LayoutTemplate, Lightbulb, Link2, Moon, PencilLine, Play, Plus, RefreshCw, SlidersHorizontal, Trash2, Unlink, UserRoundCheck, Users } from "lucide-react"
 import * as React from "react"
 import { toast } from "sonner"
 
@@ -107,6 +107,7 @@ export function SplitBuilder({ mode, onDone }: { mode: "client" | "trainer"; onD
   const [asTemplates, setAsTemplates] = React.useState(false)
   const [customDays, setCustomDays] = React.useState<number | undefined>(3)
   const [showErrors, setShowErrors] = React.useState(false)
+  const [tipsOpen, setTipsOpen] = React.useState(false)
   const nameOf = (id: string) => {
     const e = data.exercises.find((x) => x.id === id)
     return exerciseNameIn(e, t.locale, e?.name ?? id)
@@ -134,8 +135,8 @@ export function SplitBuilder({ mode, onDone }: { mode: "client" | "trainer"; onD
   }
 
   if (!split) {
-    return (
-      <div className="space-y-3" data-testid="split-library">
+    const library = (
+      <>
         <p className="rounded-2xl bg-primary/8 px-3.5 py-3 text-sm text-muted-foreground">{t("plans.intro")}</p>
         <CategoryPills value={category} onChange={setCategory} favoured={favoured} testId="plan-category" />
         {/* Tips för kategorin – fast plats så att listan under inte hoppar när filtret byts. */}
@@ -195,6 +196,10 @@ export function SplitBuilder({ mode, onDone }: { mode: "client" | "trainer"; onD
           ))}
         </ul>
 
+      </>
+    )
+    const myTemplatesEl = (
+      <>
         {/* Mina mallar – sparade pass (klientens egna eller PT:ns bibliotek) öppnas i samma byggare. */}
         {templates.length > 0 && (
           <section className="space-y-2 pt-2" aria-labelledby="my-templates-title" data-testid="my-templates">
@@ -225,6 +230,9 @@ export function SplitBuilder({ mode, onDone }: { mode: "client" | "trainer"; onD
           </section>
         )}
 
+      </>
+    )
+    const custom = (
         <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-dashed p-4">
           <div className="min-w-0 flex-1 space-y-1">
             <p className="font-semibold">{t("builder.custom")}</p>
@@ -235,6 +243,56 @@ export function SplitBuilder({ mode, onDone }: { mode: "client" | "trainer"; onD
             <Plus /> {t("builder.create")}
           </Button>
         </div>
+    )
+    // v93: PT:n bygger i första hand egna pass – uppläggen och tipsen ligger i en hopfälld bricka.
+    if (mode === "trainer") {
+      return (
+        <div className="space-y-3" data-testid="split-library">
+          <div className="flex flex-wrap items-end gap-3 rounded-2xl border bg-card p-4 shadow-card" data-testid="build-own">
+            <div className="min-w-0 flex-1 space-y-1">
+              <p className="flex items-center gap-1.5 font-semibold">
+                <Plus className="size-4 text-primary" aria-hidden /> {t("builder.custom")}
+              </p>
+              <p className="text-xs text-muted-foreground">{t("builder.customLead")}</p>
+            </div>
+            <NumberInput min={1} max={7} value={customDays} onValueChange={setCustomDays} aria-label="Antal pass" className="h-11 w-16 tabular" />
+            <Button size="lg" onClick={() => choose(customSplit(customDays ?? 3))} data-testid="split-custom">
+              <Plus /> {t("builder.create")}
+            </Button>
+          </div>
+          {myTemplatesEl}
+          <section className={cn("overflow-hidden rounded-2xl border transition-[border-color,box-shadow,background-color] duration-300", tipsOpen ? "border-primary/40 bg-primary/[0.04]" : "tips-glow border-primary/35 bg-primary/[0.06]")} data-testid="plan-tips-tile" data-open={tipsOpen ? "1" : undefined}>
+            <button
+              type="button"
+              onClick={() => setTipsOpen((o) => !o)}
+              aria-expanded={tipsOpen}
+              aria-controls="plan-tips-body"
+              className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left"
+              data-testid="plan-tips-toggle"
+            >
+              <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">
+                <Lightbulb className="size-[18px]" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">Behöver du lite tips med upplägg?</span>
+                <span className="block text-xs text-muted-foreground">Färdiga upplägg för styrka, löpning och Hyrox att utgå från</span>
+              </span>
+              <ChevronDown className={cn("size-5 shrink-0 text-primary transition-transform duration-300", tipsOpen && "rotate-180")} aria-hidden />
+            </button>
+            {tipsOpen && (
+              <div id="plan-tips-body" className="space-y-3 border-t border-primary/15 px-3 pt-3 pb-3 animate-in fade-in slide-in-from-top-1 duration-300">
+                {library}
+              </div>
+            )}
+          </section>
+        </div>
+      )
+    }
+    return (
+      <div className="space-y-3" data-testid="split-library">
+        {library}
+        {myTemplatesEl}
+        {custom}
       </div>
     )
   }

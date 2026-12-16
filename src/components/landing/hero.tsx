@@ -47,7 +47,7 @@ import {
 import * as React from "react"
 
 import { BrandMark } from "@/components/brand"
-import { LINKS } from "@/components/landing/links"
+import { PT_APPLY_PROPS } from "@/components/landing/links"
 import { StoreBadges } from "@/components/landing/store-badges"
 import { EASE, Eyebrow, FloatingBadge, GlowOrb, PhoneFrame } from "@/components/landing/primitives"
 import { MACROS, type MacroKey } from "@/components/nutrition/macros"
@@ -299,7 +299,7 @@ function HeroCopy() {
         <StoreBadges size="lg" align="center" className="lg:justify-start" />
         {/* Mobil: en kompakt textlänk så att huvudknappen får all tyngd. Från sm: en kantad knapp bredvid. */}
         <a
-          href={LINKS.ptApply}
+          {...PT_APPLY_PROPS}
           className="group/pt inline-flex h-11 items-center justify-center gap-2 self-center rounded-full px-2 text-sm font-semibold text-foreground transition-[background-color,border-color,translate] duration-300 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none sm:h-14 sm:self-auto ease-[var(--landing-ease)] sm:border sm:border-white/15 sm:bg-white/[0.03] sm:px-6 sm:text-base sm:hover:-translate-y-0.5 sm:hover:border-white/25 sm:hover:bg-white/[0.07]"
         >
           <BadgeCheck aria-hidden className="size-5 text-brand" />

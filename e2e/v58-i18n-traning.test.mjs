@@ -112,10 +112,10 @@ check((await p.locator("[data-testid=for-you]").count()) === 2, "märkta För di
 check((await p.locator("[data-testid=plan-tips]").innerText()).includes("Grundlagenausdauer"), "tips för Laufen på tyska")
 const tipsH = (await p.locator("[data-testid=plan-tips]").boundingBox()).height
 await p.click("[data-testid=plan-category] [data-category=hyrox]")
-check((await keysShown()).join() === "hyrox_prep,hybrid", "Hyrox: Hyrox Race Prep och Hybrid", await keysShown())
+check((await keysShown()).join() === "hyrox_prep,hyrox_sc,hybrid", "Hyrox: Hyrox Race Prep, Hyrox Styrka + Kondition och Hybrid", await keysShown())
 check(Math.abs((await p.locator("[data-testid=plan-tips]").boundingBox()).height - tipsH) < 24, "tipsrutan har stabil höjd vid byte av filter")
 await p.click("[data-testid=plan-category] [data-category=all]")
-check((await keysShown()).length === 10 && (await keysShown()).slice(0, 2).join() === "run_5k,run_10k", "Alla: tio upplägg, intressets först", await keysShown())
+check((await keysShown()).length === 11 && (await keysShown()).slice(0, 2).join() === "run_5k,run_10k", "Alla: elva upplägg, intressets först", await keysShown())
 await p.screenshot({ path: `${out}/v58-upplagg-de.png` })
 
 // Tillbaka till svenska för resten.
@@ -142,6 +142,7 @@ await patch(`d.preferences = { ...d.preferences, trainingInterests: ["hyrox"] }`
 await p.setViewportSize({ width: 1280, height: 900 })
 // v59: PT:ns passbyggare = klientens. Filtret i biblioteket följer intressena.
 await p.goto(base + "/pt/pass")
+await p.click("[data-testid=plan-tips-toggle]") // v93: PT:ns upplägg ligger i tipsbrickan
 await p.waitForSelector("[data-testid=plan-category]")
 check((await p.getAttribute("[data-testid=plan-category] [data-category=hyrox]", "aria-checked")) === "true", "passbyggaren: filtret Hyrox förvalt efter intresset")
 await p.fill("[data-testid=split-library] input[aria-label='Antal pass']", "1")

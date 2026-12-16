@@ -93,6 +93,7 @@ type GEvent = {
   status?: string
   summary?: string
   created?: string
+  updated?: string
   htmlLink?: string
   hangoutLink?: string
   location?: string
@@ -131,6 +132,7 @@ export function eventToMeeting(e: GEvent, calendar: string | null, calendarOwner
     attendees: e.attendees?.filter((a) => !a.resource).length ?? 0,
     organizer: who,
     created: e.created ?? null,
+    updated: e.updated ?? e.created ?? null,
     owners: calendarOwner ? [calendarOwner.toLowerCase()] : [],
     uid: e.iCalUID ?? null,
     // E-postadresserna används bara här och följer aldrig med till Slack.
@@ -191,6 +193,7 @@ export async function fetchCalendarMeetings(from: Date, to: Date, opts: { update
         else {
           for (const o of m.owners ?? []) if (!prev.owners?.includes(o)) prev.owners = [...(prev.owners ?? []), o]
           prev.external ||= m.external
+          if (m.updated && (!prev.updated || m.updated > prev.updated)) prev.updated = m.updated
         }
       }
       pageToken = j.nextPageToken

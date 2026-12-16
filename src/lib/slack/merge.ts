@@ -67,22 +67,24 @@ export function mergeMeetings(crm: Meeting[], cal: Meeting[]): Meeting[] {
 }
 
 /** Vilka kalenderhändelser ska ge en notis? Nyligen inlagda, framtida och med en kund. */
+/**
+ * v93: bara kalendern styr notisen. Ett kommande möte med minst en extern gäst (t.ex. en kund)
+ * som lagts in eller ändrats sedan `sinceMs` ger en notis – även när kunden bjuds in i efterhand.
+ * CRM:et används bara för att visa leadens namn. Varje kalenderhändelse annonseras en gång (kön).
+ */
 export function bookingsToAnnounce(cal: Meeting[], crm: Meeting[], now: Date, sinceMs: number): { meeting: Meeting; lead: Meeting | null }[] {
   const out: { meeting: Meeting; lead: Meeting | null }[] = []
   for (const m of cal) {
-    if (m.source !== "gcal" || m.allDay || !m.created) continue
-    const created = Date.parse(m.created)
-    if (!(created >= now.getTime() - sinceMs) || Date.parse(m.start) <= now.getTime()) continue
-    const lead = crm.find((c) => sameMeeting(c, m)) ?? null
-    // Interna möten (bara vi själva) ger ingen notis – bara de med en extern gäst eller en lead.
-    if (!lead && !m.external) continue
-    out.push({ meeting: m, lead })
+    if (m.source !== "gcal" || m.allDay || !m.external) continue
+    const changed = Date.parse(m.updated ?? m.created ?? "")
+    if (!(changed >= now.getTime() - sinceMs) || Date.parse(m.start) <= now.getTime()) continue
+    out.push({ meeting: m, lead: crm.find((c) => sameMeeting(c, m)) ?? null })
   }
   return out
 }
 
 /** Notisen i Slack: "📅 Möte inlagt i kalendern". Inga e-postadresser. */
-/** v92: samma nyckel för ett CRM-samtal oavsett om notisen kommer från CRM:et eller kalendern. */
+/** v92: nyckeln som CRM-notisen (borttagen i v93) använde – kollas så att gamla notiser inte upprepas. */
 export const crmBookingKey = (lead: Pick<Meeting, "leadId" | "id" | "start">) => `crm_booked:${lead.leadId ?? lead.id}:${Math.floor(Date.parse(lead.start) / 1000)}`
 export const calendarBookingKey = (m: Pick<Meeting, "uid" | "id">) => `gcal_booked:${m.uid ?? m.id}`
 
@@ -90,8 +92,7 @@ export function bookingMessage(o: { meeting: Meeting; lead: Meeting | null; who:
   const m = o.meeting
   const title = o.lead ? o.lead.title : m.title
   const when = `${swedishWhen(m.start)}${m.end ? `–${swedishTime(m.end)}` : ""}`
-  // v92: bokat med "Boka samtal" i CRM:et (kalendern har inte setts än).
-  const heading = o.viaCrm ? "Möte bokat i CRM:et" : "Möte inlagt i kalendern"
+  const heading = "Möte inlagt i kalendern"
   const crm = o.lead ? leadUrl(o.crmBase, o.lead.leadId) : null
   const buttons = [
     crm ? { type: "button", text: { type: "plain_text", text: "Öppna i CRM", emoji: true }, url: crm } : null,
@@ -118,7 +119,7 @@ export function bookingMessage(o: { meeting: Meeting; lead: Meeting | null; who:
 /** Diagnos utan namn: vad boten ser bland kommande kalenderhändelser. */
 export function bookingDiagnosis(cal: Meeting[], crm: Meeting[], now: Date, sinceMs: number) {
   const upcoming = cal.filter((m) => m.source === "gcal" && !m.allDay && Date.parse(m.start) > now.getTime())
-  const recent = upcoming.filter((m) => m.created && Date.parse(m.created) >= now.getTime() - sinceMs)
+  const recent = upcoming.filter((m) => Date.parse(m.updated ?? m.created ?? "") >= now.getTime() - sinceMs)
   return {
     upcoming: upcoming.length,
     recent: recent.length,

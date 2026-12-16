@@ -92,7 +92,7 @@ check(heroLoops.length === 0, `inga ändlösa animationer i hjälten (${heroLoop
 // Länkar
 const hrefs = await p.$$eval("a[href]", (as) => as.map((a) => a.getAttribute("href")))
 // Ingen webbportal: inga inloggnings-, registrerings- eller app-sidor länkas.
-const portal = hrefs.filter((h) => /^\/(kom-igang|logga-in|registrera|klient|pt|dashboard|valkommen)(\/|$|\?)/.test(h ?? ""))
+const portal = hrefs.filter((h) => /^(https?:\/\/[^/]*(ptapp2|vercel\.app)[^/]*)?\/(kom-igang|logga-in|registrera|klient|pt|dashboard|valkommen|bli-pt)(\/|$|\?)/.test(h ?? ""))
 check(portal.length === 0, `inga inloggnings-/portallänkar (${portal.join(", ") || "inga"})`)
 check(!/Logga in|Registrera|PT-inloggning|Kom igång/.test(text), "ingen inloggningstext på sidan")
 for (const h of ["/support", "/integritet", "/villkor"]) check(hrefs.includes(h), `länk till ${h} (krävs av App Store/Google Play)`)
@@ -101,7 +101,7 @@ const androidBadges = await p.locator("[data-store=android]").count()
 check(iosBadges >= 4 && androidBadges >= 4, `butiksbrickor överallt (App Store ${iosBadges}, Google Play ${androidBadges})`)
 check(await p.locator("[data-store=ios]").first().innerText().then((t) => /Hämta i\s*App Store/.test(t)), "App Store-brickan: Hämta i App Store")
 check(await p.locator("[data-store=android]").first().innerText().then((t) => /Ladda ned på\s*Google Play/i.test(t)), "Google Play-brickan: Ladda ned på Google Play")
-check(hrefs.some((h) => h === "/bli-pt"), "v76: PT:er skapar konto via introt /bli-pt")
+check(!hrefs.some((h) => h === "/bli-pt") && hrefs.some((h) => h === "#ladda-ned"), "v93: \"Är du PT?\" går till App Store (före lansering: nedladdningen) – aldrig till webbappen")
 check(hrefs.some((h) => h?.startsWith("mailto:kontakt@coavira.fit")), "kontaktlänk i sidfoten (coavira.fit)")
 
 // "Släpps snart" när apparna inte är publicerade än.
@@ -164,7 +164,7 @@ ok("samtalet kan avslutas")
 // Priser: PT-fliken och mersälj av kostcoaching.
 await p.locator("#priser").scrollIntoViewIfNeeded()
 await p.locator('#priser [role=tab]', { hasText: "För PT:er" }).click()
-await p.waitForSelector("#priser a[href='/bli-pt']")
+await p.waitForSelector("#priser a[href='#ladda-ned']")
 ok("PT-fliken visar ansökan")
 const upsell = p.locator("#priser button", { hasText: "Lägg till kostcoaching" }).first()
 await upsell.scrollIntoViewIfNeeded()
@@ -219,7 +219,9 @@ const app = await browser.newContext({ viewport: { width: 390, height: 844 }, us
 const a = watch(await app.newPage())
 await a.goto(base + "/")
 await a.waitForURL(base + "/kom-igang")
-check(await a.locator("text=Fortsätt med Google").isVisible(), "appen (iOS/Android) börjar på Kom igång, inte på landningssidan")
+// v88: Kom igång börjar med valet "Jag tränar" / "Jag är PT".
+await a.waitForSelector("[data-testid=start-choose]", { timeout: 5000 }).catch(() => {})
+check(await a.locator("[data-testid=start-choose]").isVisible(), "appen (iOS/Android) börjar på Kom igång, inte på landningssidan")
 await app.close()
 
 const robots = await (await fetch(base + "/robots.txt")).text()

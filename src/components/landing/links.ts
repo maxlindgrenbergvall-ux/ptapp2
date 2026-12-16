@@ -21,8 +21,11 @@ export const LINKS = {
   terms: "/villkor",
   supportEmail: `mailto:${BRAND.supportEmail}`,
   contact: `mailto:${BRAND.contactEmail}`,
-  /** v76: PT:er skapar konto själva (introt /bli-pt) – profilen syns efter granskning av certifikaten. */
-  ptApply: "/bli-pt",
+  /**
+   * v93: "Är du PT?" leder bara till App Store – PT:n skapar kontot i appen. Ingen länk
+   * till webbappen. Innan appen finns i butiken: nedladdningssektionen ("Släpps snart").
+   */
+  ptApply: STORE_URLS.ios ?? "#ladda-ned",
   /** Ankaret för nedladdningssektionen längst ner. */
   download: "#ladda-ned",
 } as const
@@ -34,3 +37,10 @@ export const NAV = [
   { href: "#kommunikation", label: "Chatt & samtal" },
   { href: "#priser", label: "Priser" },
 ] as const
+
+/** v93: attributen för PT-knapparna – App Store öppnas i en ny flik. */
+export const PT_APPLY_PROPS = {
+  ...(STORE_URLS.ios ? ({ href: STORE_URLS.ios, target: "_blank", rel: "noopener noreferrer" } as const) : ({ href: "#ladda-ned" } as const)),
+  // Räknas som "Skapa konto" i statistiken (inte "Hitta PT").
+  "data-track": "cta_signup",
+} as const

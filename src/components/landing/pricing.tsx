@@ -46,7 +46,7 @@ import {
 } from "lucide-react"
 import * as React from "react"
 
-import { LINKS } from "@/components/landing/links"
+import { PT_APPLY_PROPS } from "@/components/landing/links"
 import { StoreBadges } from "@/components/landing/store-badges"
 import { EASE, fadeUp, FloatingBadge, GlowOrb, GradientText, Reveal, Section, stagger } from "@/components/landing/primitives"
 import { formatSek } from "@/lib/money"
@@ -468,9 +468,9 @@ function PtCard() {
       <div aria-hidden className={cn(DIVIDER, "my-4 sm:my-6")} />
       <CheckList items={PT_FEATURES} label="Det här får du som PT" />
       <div className="mt-5 sm:mt-8">
-        <a href={LINKS.ptApply} className={cn(PRIMARY_BTN, "w-full", FOCUS)}>
+        <a {...PT_APPLY_PROPS} className={cn(PRIMARY_BTN, "w-full", FOCUS)}>
           Bli PT på Coavira
-          <span className="sr-only"> (öppnar e-post)</span>
+          <span className="sr-only"> (App Store)</span>
           <ArrowRight aria-hidden className="size-4 transition-transform group-hover/btn:translate-x-1 motion-reduce:transition-none" />
         </a>
         <p className="mt-3 text-center text-xs text-pretty text-muted-foreground">Vi granskar dina certifikat manuellt och hör av oss.</p>

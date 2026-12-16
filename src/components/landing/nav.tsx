@@ -23,7 +23,7 @@ import Link from "next/link"
 import * as React from "react"
 
 import { BrandMark } from "@/components/brand"
-import { LINKS, NAV } from "@/components/landing/links"
+import { LINKS, PT_APPLY_PROPS, NAV } from "@/components/landing/links"
 import { StoreBadges } from "@/components/landing/store-badges"
 import { EASE } from "@/components/landing/primitives"
 import { BRAND } from "@/lib/brand"
@@ -497,9 +497,9 @@ export function LandingNav() {
                   </motion.p>
 
                   <motion.div variants={itemVariants} className="relative mt-3 space-y-2">
-                    {/* v76: PT:er skapar konto via /bli-pt – profilen syns efter manuell granskning av certifikat. */}
+                    {/* v93: PT:er skapar konto i appen – länken går bara till App Store. */}
                     <a
-                      href={LINKS.ptApply}
+                      {...PT_APPLY_PROPS}
                       onClick={close}
                       className={cn(
                         "group/apply flex min-h-14 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3 transition-colors duration-200 hover:bg-white/[0.06]",

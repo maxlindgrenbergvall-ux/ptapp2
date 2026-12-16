@@ -110,6 +110,7 @@ await p.goto(base + "/pt/pass")
 await p.waitForSelector("h1:has-text('Passbyggare')")
 const ptBefore = (await demo()).templates.filter((t) => t.trainerId === "t1").length
 // v59: samma byggare som klienten – Spara som PT-mall längst ned.
+await p.click("[data-testid=plan-tips-toggle]") // v93: PT:ns upplägg ligger i tipsbrickan
 await p.click("[data-testid=plan-category] [data-category=all]")
 await p.click("[data-testid=split-upper_lower]")
 await p.click("[data-testid=pt-action] [data-action=template]")

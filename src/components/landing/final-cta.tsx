@@ -18,7 +18,7 @@ import * as React from "react"
 
 import { CookieSettingsButton } from "@/components/cookie-banner"
 import { BrandMark } from "@/components/brand"
-import { LINKS, NAV, STORE_URLS } from "@/components/landing/links"
+import { LINKS, PT_APPLY_PROPS, NAV, STORE_URLS } from "@/components/landing/links"
 import { StoreBadges } from "@/components/landing/store-badges"
 import { EASE, Eyebrow, fadeUp, GradientText, stagger } from "@/components/landing/primitives"
 import { BRAND } from "@/lib/brand"
@@ -381,8 +381,8 @@ const ROW_LABEL = "font-semibold text-foreground underline decoration-white/25 u
 function SecondaryLinks() {
   return (
     <div className="flex flex-wrap items-center justify-center gap-x-4">
-      {/* v76: PT:er skapar konto via /bli-pt – profilen syns efter manuell granskning av certifikat. */}
-      <a href={LINKS.ptApply} className={ROW_LINK}>
+      {/* v93: PT:er skapar konto i appen – länken går bara till App Store. */}
+      <a {...PT_APPLY_PROPS} className={ROW_LINK}>
         <BadgeCheck aria-hidden className="size-4 text-brand" />
         Är du PT?
         <span className={ROW_LABEL}>Bli PT på Coavira</span>
@@ -478,13 +478,13 @@ export function FinalCta() {
 /* Sidfot                                                              */
 /* ------------------------------------------------------------------ */
 
-type FooterLink = { label: string; href: string; kind: "anchor" | "route" | "mail" }
+type FooterLink = { label: string; href: string; kind: "anchor" | "route" | "mail" | "external" }
 
 const PRODUCT_LINKS: readonly FooterLink[] = NAV.map((item) => ({ label: item.label, href: item.href, kind: "anchor" }))
 
 const APP_LINKS: readonly FooterLink[] = [
   { label: "Ladda ned appen", href: LINKS.download, kind: "anchor" },
-  { label: "Bli PT", href: LINKS.ptApply, kind: "route" },
+  { label: "Bli PT", href: LINKS.ptApply, kind: STORE_URLS.ios ? "external" : "anchor" },
   { label: "Support", href: LINKS.support, kind: "route" },
 ]
 
@@ -527,7 +527,7 @@ function FooterLinkItem({ link, reduce }: { link: FooterLink; reduce: boolean })
     )
   }
   return (
-    <a href={link.href} className={cls} onClick={link.kind === "anchor" ? (e) => jumpTo(e, link.href, reduce) : undefined}>
+    <a href={link.href} className={cls} {...(link.kind === "external" ? { target: "_blank", rel: "noopener noreferrer" } : {})} onClick={link.kind === "anchor" ? (e) => jumpTo(e, link.href, reduce) : undefined}>
       {inner}
     </a>
   )

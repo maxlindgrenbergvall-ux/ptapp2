@@ -67,6 +67,8 @@ export type Meeting = {
   uid?: string | null
   /** v86: när händelsen lades in i kalendern. */
   created?: string | null
+  /** v93: senast ändrad i kalendern (t.ex. när en kund bjöds in i efterhand). */
+  updated?: string | null
   /** v86: minst en gäst utanför de egna kalendrarnas domäner (t.ex. en kund). */
   external?: boolean
 }

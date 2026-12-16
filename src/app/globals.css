@@ -699,3 +699,27 @@ html.start-remembered [data-start-screen]:not([data-ready]) {
 @media (prefers-reduced-motion: reduce) {
   .start-sheen { animation: none; display: none; }
 }
+
+/* v93: PT-passbyggarens tipsbricka lyser svagt grönt (pulsar långsamt; stilla vid "Minska rörelse"). */
+@keyframes tips-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--primary) 18%, transparent),
+      0 0 18px -6px color-mix(in oklab, var(--primary) 45%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--primary) 30%, transparent),
+      0 0 26px -4px color-mix(in oklab, var(--primary) 60%, transparent);
+  }
+}
+@utility tips-glow {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--primary) 22%, transparent),
+    0 0 22px -6px color-mix(in oklab, var(--primary) 50%, transparent);
+  animation: tips-glow 3.2s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}

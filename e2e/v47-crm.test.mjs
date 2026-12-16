@@ -44,6 +44,8 @@ await p.click("[data-testid=seg-gym_chain]")
 check((await p.locator("[data-testid=lead-row]").count()) === 3, "snabbfilter: gymkedjor")
 await p.click("button[aria-pressed]:has-text('Alla')")
 await p.fill("[data-testid=crm-search]", "malmö")
+// v93: sökningen filtreras fördröjt (useDeferredValue) – vänta in listan.
+await p.waitForFunction(() => document.querySelectorAll("[data-testid=lead-row]").length === 2, null, { timeout: 3000 }).catch(() => {})
 check((await p.locator("[data-testid=lead-row]").count()) === 2, "sök: ort")
 await p.fill("[data-testid=crm-search]", "")
 await p.click("[data-testid=view-kanban]")

@@ -112,6 +112,7 @@ const sv = {
       run_5k: "5 km Löpning",
       run_10k: "10 km Löpning",
       hybrid: "Hybrid Styrka + Kondition",
+      hyrox_sc: "Hyrox Styrka + Kondition",
     },
     desc: {
       ppl: "Tre pass i veckan: tryck, drag och ben. Varje muskel en gång i veckan med hög kvalitet.",
@@ -124,6 +125,7 @@ const sv = {
       run_5k: "Tre löppass i veckan mot 5 km: intervaller, tempo och ett längre lugnt pass.",
       run_10k: "Fyra löppass mot 10 km: intervaller, tröskel, distans och långpass i zon 2.",
       hybrid: "Styrka och kondition i samma vecka: tunga lyft plus en motor som håller i Hyrox och löpning.",
+      hyrox_sc: "Tre pass: tunga lyft med EMOM-stationer, compromised running (1 km + station i varv) och styrka med ergometermotor.",
     },
     day: {
       hyrox_sim: "Race-simulering",
@@ -137,6 +139,9 @@ const sv = {
       hybrid_upper: "Överkropp + motor",
       hybrid_lower: "Underkropp + motor",
       hybrid_engine: "Kondition (stationer)",
+      hx_emom: "Styrka + EMOM",
+      hx_compromised: "Compromised running",
+      hx_engine: "Styrka + motor",
     },
     focus: {
       hyrox_sim: "Löpning + stationer i varv",
@@ -150,6 +155,9 @@ const sv = {
       hybrid_upper: "Press, drag och ergometer",
       hybrid_lower: "Knäböj, marklyft och släde",
       hybrid_engine: "SkiErg, rodd och wall balls",
+      hx_emom: "Knäböj, marklyft – sedan 12 min EMOM",
+      hx_compromised: "4 varv: 1 km + släde + bärning, ta tid",
+      hx_engine: "Utfall, drag – sedan SkiErg/rodd",
     },
   },
   tips: {

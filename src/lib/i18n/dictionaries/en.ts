@@ -108,6 +108,7 @@ const en: Dictionary = {
       run_5k: "5K Running",
       run_10k: "10K Running",
       hybrid: "Hybrid Strength + Conditioning",
+      hyrox_sc: "Hyrox Strength + Conditioning",
     },
     desc: {
       ppl: "Three sessions a week: push, pull and legs. Every muscle once a week, high quality.",
@@ -120,6 +121,7 @@ const en: Dictionary = {
       run_5k: "Three runs a week for a 5K: intervals, tempo and a longer easy run.",
       run_10k: "Four runs a week for a 10K: intervals, threshold, steady miles and a Zone 2 long run.",
       hybrid: "Strength and conditioning in the same week: heavy lifts plus an engine that holds up in Hyrox and running.",
+      hyrox_sc: "Three sessions: heavy lifts with EMOM stations, compromised running (1 km + station rounds) and strength with an erg engine.",
     },
     day: {
       hyrox_sim: "Race simulation",
@@ -133,6 +135,9 @@ const en: Dictionary = {
       hybrid_upper: "Upper + engine",
       hybrid_lower: "Lower + engine",
       hybrid_engine: "Conditioning (stations)",
+      hx_emom: "Strength + EMOM",
+      hx_compromised: "Compromised running",
+      hx_engine: "Strength + engine",
     },
     focus: {
       hyrox_sim: "Running + stations in rounds",
@@ -146,6 +151,9 @@ const en: Dictionary = {
       hybrid_upper: "Press, pull and erg",
       hybrid_lower: "Squat, deadlift and sled",
       hybrid_engine: "SkiErg, rowing and wall balls",
+      hx_emom: "Squat, deadlift – then 12 min EMOM",
+      hx_compromised: "4 rounds: 1 km + sled + carry, for time",
+      hx_engine: "Lunges, pulls – then SkiErg/row",
     },
   },
   tips: {

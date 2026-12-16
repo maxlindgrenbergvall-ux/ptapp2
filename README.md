@@ -585,6 +585,26 @@ Varukorgen och köpdialogen visar *Serviceavgift (5 %)* eller *Serviceavgift (10
 - **Kontroll före inloggning:** appen kontrollerar igen innan webbläsaren öppnas, och visar annars ett vänligt fel med hänvisning till e-post och lösenord.
 - **Ingen uppkoppling:** går inställningarna inte att läsa visas båda knapparna som förut.
 
+## Nytt i v93: Hyrox, snabbare CRM, nya målgrafer och en notis per möte
+
+- **Slack, bara kalendern:** notisen från CRM:et (v92) är borttagen, så samma möte gav två notiser. Nu är kalendern enda källan. Så fort ett framtida möte har en **extern gäst** (någon utanför coavira-adresserna) skickas "📅 Möte inlagt i kalendern". Det gäller även när kunden bjuds in i efterhand till ett gammalt möte, eftersom boten tittar på när händelsen senast ändrades. Interna möten ger ingen notis. Varje kalenderhändelse pingas en gång, och möten som redan pingats av v92 pingas inte igen. `SLACK_CALENDAR_PINGS=off` stänger av notisen.
+- **Landningssidan:** "Är du PT? Skapa konto" och alla andra PT-knappar länkar bara till App Store (`NEXT_PUBLIC_APP_STORE_URL`). Innan den är satt går de till nedladdningsdelen (`#ladda-ned`). Sidan har inga länkar till webbappen.
+- **Målgrafer:** de är omgjorda med jämna axelsteg (veckor och hela kg), etiketterna "Nu" och "Målvikt" och en förklaring under grafen med slutvärden. Planen har en mjuk ytfyllning och linjerna har tydliga ändpunkter.
+- **PT-passbyggaren:** "Bygg eget" kommer först. Färdiga upplägg ligger bakom en grönt lysande bricka, "Behöver du lite tips med upplägg?".
+- **Hyrox:**
+  - Ny tidtagning `/klient/hyrox` (länk från Träning): hel simulering (8 × 1 km + station), halv simulering eller compromised running, division Open/Pro dam/herr (rätt vikter), valfri Roxzone.
+  - Tryck "Klar – nästa" efter varje del. Resultatet visar totaltid, splittar, löpsnitt/km, stationstid, Roxzone och tapp i löpfart. Klockan överlever en omladdning.
+  - En hel simulering kan sparas som Hyrox-tid.
+  - Nytt upplägg: "Hyrox Styrka + Kondition" (EMOM-stationer, compromised running, motor).
+- **CRM:et snabbare:**
+  - Listan ritar 60 leads åt gången ("Visa fler") och bara en layout (kort på mobil, tabell på dator).
+  - Sökningen filtrerar i bakgrunden och raderna är memoiserade.
+  - Omladdningar efter prospektering hämtar bara leads (`lead.list`).
+  - Med 809 leads: 39 274 → 2 582 DOM-noder, 166 → 19 ms per tangenttryck, 1,5 → 0,3 s laddning.
+  - Nytt utseende: initialer, tvåradiga namnceller och "Visar X av Y".
+
+**Migration:** ingen · **Tester:** `e2e/hyrox.unit.ts`, `e2e/v93-hyrox.test.mjs`, `e2e/slack.unit.ts`, `e2e/v85-slack.test.mjs`, `e2e/landing.test.mjs`, `e2e/v59-delad-passbyggare.test.mjs`, `e2e/v47-crm.test.mjs`
+
 ## Nytt i v92: mötesnotiserna i Slack missas inte längre
 
 - **Bokat i CRM:et → notis direkt:** när ett samtal bokas med *Boka samtal* (eller mötestiden ändras på leaden) skickar Coavira Möten "📅 Möte bokat i CRM:et" i `#möten` direkt, utan att vänta på mötesboten. Notisen visar leaden, tiden, vem som bokade och en knapp till CRM:et. Gäller alla framtida tider (upp till 180 dagar fram).

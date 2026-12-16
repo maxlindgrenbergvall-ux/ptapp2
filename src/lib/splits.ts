@@ -14,7 +14,7 @@
 import { addDays, parseISODate } from "@/lib/date"
 import type { ISODate, WorkoutExercise } from "@/types/domain"
 
-export type SplitKey = "ppl" | "ppl6" | "upper_lower" | "four_split" | "bro_split" | "full_body" | "hyrox_prep" | "run_5k" | "run_10k" | "hybrid"
+export type SplitKey = "ppl" | "ppl6" | "upper_lower" | "four_split" | "bro_split" | "full_body" | "hyrox_prep" | "run_5k" | "run_10k" | "hybrid" | "hyrox_sc"
 /** v58: kategorin i filtret Alla/Styrka/Löpning/Hyrox (ett upplägg kan höra till flera). */
 export type SplitCategory = "strength" | "running" | "hyrox"
 
@@ -193,6 +193,37 @@ SPLITS.push(
         exercises: [heavy("e-squat", 4), mid("e-rdl"), station("e-sandbag", 3, { distanceM: 50 }), station("e-farmers", 3, { distanceM: 100 }), station("e-sledpull", 3, { distanceM: 25 })],
       },
       { name: "Zon 2", focus: "Lugnt, kunna prata", i18n: "zone2", exercises: [run("e-long-run", 10000, 1, 390)] },
+    ],
+  },
+  {
+    // v93: Hyrox är styrka + kondition. Tunga baslyft följs av stationer i EMOM, och löpningen
+    // tränas på trötta ben (compromised running) – så som loppet känns.
+    key: "hyrox_sc",
+    name: "Hyrox Styrka + Kondition",
+    short: "Hyrox S+K",
+    description: "Tre pass: tunga lyft med EMOM-stationer, compromised running (1 km + station i varv) och styrka med ergometermotor.",
+    level: "Van",
+    weekdays: [0, 2, 4],
+    categories: ["hyrox", "strength"],
+    days: [
+      {
+        name: "Styrka + EMOM",
+        focus: "Knäböj, marklyft – sedan 12 min EMOM",
+        i18n: "hx_emom",
+        exercises: [heavy("e-frontsquat", 4), heavy("e-rdl", 3), station("e-wallball", 6, { reps: "15", blockId: "emom" }), station("e-burpee-bj", 6, { distanceM: 10, blockId: "emom" })],
+      },
+      {
+        name: "Compromised running",
+        focus: "4 varv: 1 km + släde + bärning, ta tid",
+        i18n: "hx_compromised",
+        exercises: [run("e-hyrox-run", 1000, 4, 300, 0, "cr"), station("e-sledpush", 4, { distanceM: 50, blockId: "cr" }), station("e-farmers", 4, { distanceM: 100, blockId: "cr" })],
+      },
+      {
+        name: "Styrka + motor",
+        focus: "Utfall, drag – sedan SkiErg/rodd",
+        i18n: "hx_engine",
+        exercises: [mid("e-walklunge"), mid("e-pullup"), station("e-sledpull", 3, { distanceM: 25 }), station("e-skierg", 4, { distanceM: 500, blockId: "eng2" }), station("e-row-erg", 4, { distanceM: 500, blockId: "eng2" })],
+      },
     ],
   },
   {
