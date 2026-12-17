@@ -40,7 +40,9 @@ for (const width of [320, 390]) {
         const h = (sel) => Math.round(e.querySelector(sel)?.getBoundingClientRect().height ?? -1)
         const pills = [...e.querySelectorAll("[data-testid=macro-pills] > span")].map((s) => `${Math.round(s.getBoundingClientRect().width)}x${Math.round(s.getBoundingClientRect().height)}@${Math.round(s.getBoundingClientRect().top)}`)
         const cs = getComputedStyle(e.querySelector(".line-clamp-2"))
-        return ` [titel ${h(".line-clamp-2")} px, piller ${h("[data-testid=macro-pills]")} px (${pills.join(" ")}), bild ${h("img, [role=img], svg")} px, knapp ${h("button")} px, font ${cs.fontFamily} ${cs.fontSize}/${cs.lineHeight}, ${navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0]}]`
+        const kids = [...e.children].map((c) => { const r = c.getBoundingClientRect(); const st = getComputedStyle(c); return `${c.tagName}:${st.position}/${st.display} ${Math.round(r.top - e.getBoundingClientRect().top)}+${Math.round(r.height)}` }).join(", ")
+        const ul = getComputedStyle(e.parentElement)
+        return ` [li ${getComputedStyle(e).display} barn: ${kids}; ul ${ul.display} rader ${ul.gridTemplateRows.slice(0, 40)} gap ${ul.rowGap}; titel ${h(".line-clamp-2")} px, piller ${h("[data-testid=macro-pills]")} px (${pills.join(" ")}), bild ${h("img, [role=img], svg")} px, knapp ${h("button")} px, font ${cs.fontFamily} ${cs.fontSize}/${cs.lineHeight}, ${navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0]}]`
       })
   check(compact, `${width}px: korten är kompakta (typiskt ${Math.round(median)} px, högst ${Math.round(maxH)} px)${detail}`)
   // Rulla så att listan börjar under filterraden och räkna kort på en skärm.
