@@ -260,14 +260,16 @@ function MacroPills({ recipe, portion }: { recipe: Recipe; portion: MacroTotals 
     ...(recipe.totalMinutes ? [{ key: "time", icon: Clock, text: `${recipe.totalMinutes} min`, tone: "text-muted-foreground", label: `${recipe.totalMinutes} minuter` }] : []),
   ]
   return (
-    <span className="flex min-w-0 flex-wrap gap-x-1 gap-y-1" data-testid="macro-pills">
+    // Tät sidoluft: alla fem pillren ska rymmas på en rad på en 390 px-skärm även
+    // när textrenderingen (äldre Chrome/Safari) blir några pixlar bredare.
+    <span className="flex min-w-0 flex-wrap gap-x-[3px] gap-y-1" data-testid="macro-pills">
       {pills.map(({ key, icon: Icon, text, tone, label }) => (
-        <span key={key} className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-muted/70 px-1.5 py-[3px] text-[11px] leading-none font-medium tabular" aria-label={label}>
+        <span key={key} className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-muted/70 px-[5px] py-[3px] text-[11px] leading-none font-medium tabular" aria-label={label}>
           <Icon className={cn("size-3", tone)} aria-hidden />
           <span aria-hidden>{text}</span>
         </span>
       ))}
-      {!recipe.library && <span className="inline-flex items-center rounded-full bg-primary/10 px-1.5 py-0.5 text-[11px] leading-none font-medium text-primary">Eget</span>}
+      {!recipe.library && <span className="inline-flex items-center rounded-full bg-primary/10 px-[5px] py-0.5 text-[11px] leading-none font-medium text-primary">Eget</span>}
     </span>
   )
 }
