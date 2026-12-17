@@ -47,12 +47,15 @@ export function ExerciseGuide({ exercise, name, className }: { exercise: Pick<Ex
         onClick={toggle}
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={open ? t("guide.hide") : t("guide.show", { name })}
         className="flex min-h-9 w-full items-center gap-2 rounded-xl px-2 text-left text-xs font-medium text-primary transition-colors hover:bg-primary/8"
         data-testid="exercise-guide-toggle"
       >
         <PlayCircle className="size-4 shrink-0" aria-hidden />
-        <span className="flex-1">{t("guide.title")}</span>
+        {/* Namnet är den synliga texten + övningen (WCAG 2.5.3); öppen/stängd läses via aria-expanded. */}
+        <span className="flex-1">
+          {t("guide.title")}
+          <span className="sr-only"> – {name}</span>
+        </span>
         <ChevronDown className={cn("size-4 shrink-0 transition-transform duration-300", open && "rotate-180")} aria-hidden />
       </button>
       {/* Mjuk utfällning (grid-rader 0fr → 1fr) – listan under glider undan, den hoppar inte. */}

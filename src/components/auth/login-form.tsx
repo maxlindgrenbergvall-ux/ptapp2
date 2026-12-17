@@ -101,7 +101,7 @@ function LoginFormInner({ known, start }: { known: KnownAccount | null; start: b
             <button type="button" onClick={switchAccount} className="font-medium text-foreground underline underline-offset-4" data-testid="switch-account">
               Byt konto
             </button>
-            <span className="mx-2 text-muted-foreground/50">·</span>
+            <span aria-hidden className="mx-2 text-muted-foreground/50">·</span>
             <Link href="/registrera" className="underline-offset-4 hover:underline">
               Skapa konto
             </Link>
@@ -112,7 +112,7 @@ function LoginFormInner({ known, start }: { known: KnownAccount | null; start: b
             <Link href="/registrera" className="font-medium text-foreground underline underline-offset-4">
               Registrera dig
             </Link>
-            <span className="mx-2 text-muted-foreground/50">·</span>
+            <span aria-hidden className="mx-2 text-muted-foreground/50">·</span>
             <Link href={PT_LOGIN_PATH} className="underline-offset-4 hover:underline">
               PT-inloggning
             </Link>

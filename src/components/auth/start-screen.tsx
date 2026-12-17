@@ -47,9 +47,13 @@ export function StartScreen({ children, footer }: { children?: React.ReactNode; 
 
   // Startläge: adressen (?som=pt) går före minnet.
   React.useEffect(() => {
-    const fromUrl = fromParam(new URLSearchParams(window.location.search).get(PARAM))
+    const params = new URLSearchParams(window.location.search)
+    const fromUrl = fromParam(params.get(PARAM))
     const remembered = readStartRole()
-    const start = fromUrl ?? readStartRoleToOpen()
+    // v96: en inbjudningslänk (vänkod eller PT-kod) gäller den som tränar – öppna den panelen
+    // direkt, så att man ser att koden följer med i stället för att landa på valen.
+    const invited = params.has("ref") || params.has("ptkod") ? ("client" as const) : null
+    const start = fromUrl ?? invited ?? readStartRoleToOpen()
     // eslint-disable-next-line react-hooks/set-state-in-effect -- läser localStorage/adressen efter hydreringen
     setLast(remembered)
     if (start) {
@@ -194,7 +198,7 @@ function RoleButton({ role, primary = false, last, onClick }: { role: StartRole;
           {label}
           {last && <span className={cn("rounded-full px-1.5 py-px text-[10px] font-semibold tracking-wide uppercase", primary ? "bg-primary-foreground/15" : "bg-primary/15 text-primary")}>Senast</span>}
         </motion.span>
-        <span className={cn("mt-0.5 block truncate text-[0.8rem]", primary ? "text-primary-foreground/75" : "text-muted-foreground")}>{hint}</span>
+        <span className={cn("mt-0.5 block truncate text-[0.8rem]", primary ? "text-primary-foreground/85" : "text-muted-foreground")}>{hint}</span>
       </span>
       <ArrowRight className="size-5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
     </motion.button>

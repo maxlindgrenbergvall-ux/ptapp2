@@ -1,5 +1,5 @@
 # Dev Helper (v83, v85): sparar patchnoteringar när main uppdateras.
-# v85: postar INTE i Slack. Händelsen (ny version från README:s "## Nytt i vNN"
+# v85: postar INTE i Slack. Händelsen (ny version från CHANGELOG.md:s "## Nytt i vNN"
 # eller commit-rubrikerna) sparas på servern och kommer med i nästa samlade
 # "Patch Notes" (schema eller /patchnotes i Slack).
 # Kräver variabeln SECURITY_REPORT_URL och hemligheten SECURITY_REPORT_SECRET

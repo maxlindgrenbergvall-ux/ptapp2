@@ -71,7 +71,9 @@ function BottomNav() {
           <Link
             key={href}
             href={href}
-            aria-label={badge > 0 ? `${label}, ${badge} ${href === "/pt/meddelanden" ? "olästa" : "väntande förfrågningar"}` : label}
+            // Namnet är den synliga texten (WCAG 2.5.3: "tryck på Kalender" fungerar med röststyrning),
+            // med antalet som skärmläsartext. Det långa namnet (t.ex. Passbyggare) står i title.
+            title={label}
             aria-current={active ? "page" : undefined}
             className={cn(
               "group relative flex h-16 min-w-0 flex-col items-center justify-center gap-1 text-[11px] outline-none transition-colors active:scale-95 motion-reduce:active:scale-100",
@@ -99,6 +101,7 @@ function BottomNav() {
               )}
             </span>
             <span className="max-w-full truncate px-0.5">{tab}</span>
+            {badge > 0 && <span className="sr-only">, {badge} {href === "/pt/meddelanden" ? "olästa" : "väntande förfrågningar"}</span>}
           </Link>
         )
       })}

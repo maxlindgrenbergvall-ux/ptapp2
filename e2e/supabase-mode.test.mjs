@@ -161,10 +161,12 @@ check(bad.ok && !(await bad.text()).includes("BEGIN:VEVENT"), "synk: okänd län
 await p.goto(`${base}/klient`); await p.waitForSelector("text=Testpass")
 await p.waitForTimeout(1200) // cachen skrivs avstudsat
 check(await p.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("coavira:cache"))), "offlinecache finns när man är inloggad")
-await p.click('button[aria-label="Coavira-menyn"]')
+await p.click('button[aria-label^="Coavira"][aria-label$=", meny"]')
 await p.click('[role=menuitem]:has-text("Logga ut")')
 await p.waitForURL(/\/logga-in/)
-check(!(await p.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("coavira:")))), "utloggning rensar cache och kö")
+// Undantag: enhetens val av startpanel (v88, "client"/"pt") – ingen kontodata, och ska överleva utloggningen.
+const left = await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("coavira:") && !k.startsWith("coavira:start-")))
+check(left.length === 0, `utloggning rensar cache och kö${left.length ? ` (kvar: ${left.join(", ")})` : ""}`)
 await p.goto(`${base}/klient`)
 check(p.url().includes("/logga-in"), "efter utloggning är /klient skyddad igen")
 // v80: enheten minns kontot – "Välkommen tillbaka" med e-posten ifylld. En annan person trycker "Byt konto".
@@ -316,7 +318,13 @@ const t4 = await c4.newPage()
 t4.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`))
 await t4.goto(`${base}/logga-in/pt`)
 await t4.waitForSelector("h1:has-text('PT-inloggning')")
-check(await t4.locator("text=Har Coavira skapat ditt konto?").isVisible() && (await t4.locator("a[href=\"/glomt-losenord?pt=1\"]").count()) >= 1 && (await t4.locator("[data-testid=pt-create-account-link]").count()) === 1, "PT-inloggningen: skapa PT-konto, eller välj lösenord för ett konto Coavira skapat")
+const ptLogin = {
+  created: await t4.locator("text=Har Coavira skapat ditt konto?").isVisible(),
+  reset: await t4.locator('a[href="/glomt-losenord?pt=1"]').count(),
+  // Next kan ha ett dolt exemplar av sidan i DOM:en – räkna det som syns.
+  create: await t4.locator("[data-testid=pt-create-account-link]:visible").count(),
+}
+check(ptLogin.created && ptLogin.reset >= 1 && ptLogin.create === 1, `PT-inloggningen: skapa PT-konto, eller välj lösenord för ett konto Coavira skapat ${JSON.stringify(ptLogin)}`)
 await t4.click("text=Välj lösenord")
 await t4.waitForURL(`${base}/glomt-losenord?pt=1`)
 await t4.waitForSelector("h1:has-text('Välj ditt lösenord')")

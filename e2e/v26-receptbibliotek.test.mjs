@@ -92,7 +92,7 @@ check(entry && entry.meal === "lunch" && entry.kcal === 1066 && entry.protein ==
 await p.click('[data-sonner-toast] button:has-text("Visa kostdagboken")')
 // v42: kostdagboken är en egen sida; posterna grupperas per måltid.
 await p.waitForURL(/\/klient\/kost\?datum=/)
-const lunch = p.locator("[data-testid=food-log] > div", { has: p.locator("h4", { hasText: "Lunch" }) })
+const lunch = p.locator("[data-testid=food-log] > div", { has: p.locator("h3", { hasText: "Lunch" }) })
 await lunch.waitFor()
 check((await lunch.locator("li", { hasText: "Kycklingbowl" }).innerText()).includes("1066 kcal"), "posten syns under Lunch i kostdagboken")
 

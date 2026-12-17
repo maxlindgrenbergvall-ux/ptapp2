@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { Ban, Dumbbell, UserRound } from "lucide-react"
 import * as React from "react"
 import { toast } from "sonner"
@@ -164,7 +165,12 @@ function EventForm({ event, initialStart, onDone }: { event?: CalendarEvent; ini
         <div className="space-y-1.5">
           <Label>Klient</Label>
           {clients.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Du har inga aktiva klienter än.</p>
+            <p className="text-sm text-muted-foreground">
+              Du har inga aktiva klienter än.{" "}
+              <Link href="/pt/klienter" className="font-medium text-primary underline-offset-4 hover:underline">
+                Bjud in en klient
+              </Link>
+            </p>
           ) : (
             <Select value={clientId} onValueChange={(v) => (setClientId(v), setWorkoutId(""))}>
               <SelectTrigger className="w-full" aria-label="Klient">

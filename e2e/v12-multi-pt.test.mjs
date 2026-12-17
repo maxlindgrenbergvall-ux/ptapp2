@@ -37,7 +37,7 @@ const overlayGone = () => p.waitForSelector("[data-slot=dialog-overlay]", { stat
 // ---------------------------------------------------------- 1. logomenyn ---
 await p.goto(base + "/klient")
 await p.waitForSelector("text=Dagens kost")
-await p.click('button[aria-label="Coavira-menyn"]')
+await p.click('button[aria-label^="Coavira"][aria-label$=", meny"]')
 const items = (await p.locator("[role=menuitem]").allInnerTexts()).map((t) => t.split("\n")[0].trim())
 for (const label of ["Inställningar", "Profilinställningar", "Min data och sekretess", "Anslutningar"]) {
   check(items.includes(label), `logomenyn innehåller ${label}`)
@@ -52,7 +52,7 @@ const pages = [
 await p.keyboard.press("Escape")
 for (const [label, path, text] of pages) {
   await p.waitForSelector("[role=menu]", { state: "detached" })
-  await p.click('button[aria-label="Coavira-menyn"]')
+  await p.click('button[aria-label^="Coavira"][aria-label$=", meny"]')
   await p.click(`[role=menuitem]:has-text("${label}")`)
   await p.waitForURL(base + path)
   await p.waitForSelector(`text=${text} >> visible=true`)
@@ -185,7 +185,7 @@ check((await p.locator('[role=radiogroup][aria-label="Typ av tjänst"] button').
 await p.keyboard.press("Escape")
 
 // PT-menyn
-await p.click('button[aria-label="Coavira-menyn"] >> visible=true')
+await p.click('button[aria-label^="Coavira"][aria-label$=", meny"] >> visible=true')
 await p.click('[role=menuitem]:has-text("Anslutningar")')
 await p.waitForURL(base + "/pt/anslutningar")
 await p.waitForSelector("text=Synka kalender >> visible=true")

@@ -1,5 +1,6 @@
 "use client"
 
+import { openPass } from "@/lib/offline-pass"
 import { CalendarRange, ChevronRight, Moon, Play, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -55,7 +56,7 @@ export function NextWorkoutCard() {
   const start = () => {
     const id = actions.startNextSplitWorkout()
     if (!id) return toast.error("Upplägget saknar övningar")
-    router.push(`/klient/pass/${id}`)
+    openPass(router, id)
   }
 
   return (

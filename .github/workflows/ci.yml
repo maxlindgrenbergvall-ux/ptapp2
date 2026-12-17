@@ -1,0 +1,95 @@
+# Kvalitetskontroll vid varje push och pull request: typer, lint, enhetstester,
+# databasens RLS-tester och e2e-testerna i demoläget, mot CRM-mocken och i
+# Supabase-läget (mot e2e/mock-supabase.mjs).
+#
+# Allt körs utan hemligheter och utan nät mot riktiga tjänster: appen byggs i
+# demoläget (inga Supabase-variabler) eller mot en lokal låtsas-Supabase, och alla externa tjänster spelas av
+# e2e/mock-*.mjs. Repot är publikt och loggarna syns för alla – lägg därför
+# aldrig personuppgifter eller nycklar i det här arbetsflödet.
+#
+# Samma sak lokalt:
+#   npm run typecheck && npm run lint && npm run test:unit
+#   PGHOST=localhost PGUSER=postgres PGPASSWORD=… npm run test:db
+#   npm run build && npm run test:e2e -- demo && npm run test:e2e -- crm
+#   npm run test:e2e -- supabase --build   (eget bygge – kör `npm run build` igen efteråt för demo)
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  check:
+    name: Typer, lint och enhetstester
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run test:unit
+
+  db:
+    name: Databas (RLS och migreringar)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: ci-only
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/test-db.sh
+
+  e2e:
+    name: E2E (${{ matrix.suite }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [demo, crm, supabase]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Chromium för Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Bygg (demoläge)
+        if: matrix.suite != 'supabase'
+        run: npm run build
+      - name: Kör sviten
+        # Supabase-sviten bygger själv (med adressen till mock-supabase inbakad).
+        run: node scripts/e2e.mjs ${{ matrix.suite }} ${{ matrix.suite == 'supabase' && '--build' || '' }}

@@ -10,6 +10,7 @@ import { Home, RefreshCw, TriangleAlert, WifiOff } from "lucide-react"
 import * as React from "react"
 
 import { Button } from "@/components/ui/button"
+import { reportError } from "@/lib/errors/report"
 import { cn } from "@/lib/utils"
 
 function useOnline() {
@@ -28,12 +29,15 @@ function useOnline() {
 }
 
 export function ErrorFallback({
+  error,
   retry,
   digest,
   message,
   homeHref = "/",
   fullScreen = false,
 }: {
+  /** Felet från felgränsen – rapporteras (tvättat, anonymt) till felövervakningen (v96). */
+  error?: unknown
   /** Försök rendera om (felgränsens retry) – annars laddas sidan om. */
   retry?: () => void
   digest?: string
@@ -44,6 +48,10 @@ export function ErrorFallback({
 }) {
   const online = useOnline()
   const again = React.useCallback(() => (retry ? retry() : window.location.reload()), [retry])
+
+  React.useEffect(() => {
+    if (error) reportError("render", error, { digest })
+  }, [error, digest])
 
   // Tillbaka online: försök igen direkt.
   const wasOffline = React.useRef(!online)

@@ -144,7 +144,7 @@ export function DailyNutrition({ clientId, viewer = "client" }: { clientId: ID; 
             <p className="text-[11px] text-muted-foreground">ätit (kcal)</p>
           </div>
           <div>
-            <p className="flex items-center justify-center gap-1 text-sm font-semibold text-orange-600 tabular dark:text-orange-400" data-testid="energy-burned">
+            <p className="flex items-center justify-center gap-1 text-sm font-semibold text-orange-700 tabular dark:text-orange-400" data-testid="energy-burned">
               <Flame className="size-3.5" />
               {burned.activeKcal.toLocaleString("sv-SE")}
             </p>
@@ -220,7 +220,7 @@ export function DailyNutrition({ clientId, viewer = "client" }: { clientId: ID; 
       )}
       {trainerView ? (
         <div className="space-y-2">
-          <h3 className="text-sm font-medium">Övrigt / extra</h3>
+          <h2 className="text-sm font-medium">Övrigt / extra</h2>
           {extras.length ? (
             <ul className="divide-y rounded-xl bg-muted/50">
               {extras.map((e) => (

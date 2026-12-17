@@ -13,7 +13,7 @@ export default function GlobalError({ error, retry }: { error: Error & { digest?
     <html lang="sv">
       <body className="min-h-full bg-background font-sans text-foreground antialiased">
         <title>Något gick fel – Coavira</title>
-        <ErrorFallback retry={retry} digest={error.digest} fullScreen />
+        <ErrorFallback error={error} retry={retry} digest={error.digest} fullScreen />
       </body>
     </html>
   )

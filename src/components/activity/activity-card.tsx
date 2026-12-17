@@ -63,6 +63,7 @@ export function ActivityCard({ clientId, readOnly, compact }: { clientId: ID; re
                 <span
                   className={cn("w-full rounded-md", d.date === today ? "bg-orange-500" : "bg-orange-500/45")}
                   style={{ height: `${Math.round((d.activeKcal / max) * 100)}%` }}
+                  role="img"
                   aria-label={`${d.activeKcal} kcal`}
                 />
               </span>

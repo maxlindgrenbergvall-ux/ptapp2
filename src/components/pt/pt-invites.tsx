@@ -230,7 +230,7 @@ export function PtInvitesCard() {
                     </span>
                   </span>
                   {i.isUsed ? (
-                    <Badge className="border-transparent bg-emerald-600/15 text-emerald-700 dark:text-emerald-400">Använd</Badge>
+                    <Badge className="border-transparent bg-emerald-600/15 text-emerald-800 dark:text-emerald-400">Använd</Badge>
                   ) : expired ? (
                     <Badge variant="outline">Utgången</Badge>
                   ) : (

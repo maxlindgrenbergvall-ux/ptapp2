@@ -138,7 +138,7 @@ export function StrengthChart({ workouts }: { workouts: ScheduledWorkout[] }) {
   }, [workouts])
 
   if (data.length < 2) {
-    return <p className="py-10 text-center text-sm text-muted-foreground">Inga loggade baslyft ännu.</p>
+    return <p className="py-10 text-center text-sm text-balance text-muted-foreground">Kurvan ritas när knäböj, bänkpress eller marklyft har loggats vid minst två pass.</p>
   }
 
   const all = data.flatMap((d) => LIFTS.map((l) => d[l.key]).filter((v): v is number => typeof v === "number"))

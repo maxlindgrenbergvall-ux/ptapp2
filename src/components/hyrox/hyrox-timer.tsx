@@ -67,7 +67,7 @@ const save = (key: string, value: unknown) => {
 }
 
 const KIND_STYLE: Record<Segment["kind"], string> = {
-  run: "bg-sky-500/12 text-sky-600 dark:text-sky-300",
+  run: "bg-sky-500/12 text-sky-700 dark:text-sky-300",
   station: "bg-primary/15 text-primary",
   roxzone: "bg-muted text-muted-foreground",
 }

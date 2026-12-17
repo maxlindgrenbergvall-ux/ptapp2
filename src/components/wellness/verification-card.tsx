@@ -75,7 +75,7 @@ export function WellnessVerificationCard({ portals, className }: { portals: Port
       >
         {verified ? <BadgeCheck className="size-4 shrink-0" /> : <Clock className="size-4 shrink-0" />}
         <span className="font-medium">{verified ? "Verifierad av Coavira" : "Granskas"}</span>
-        <span className="text-xs opacity-80">· {keys.map((k) => PORTAL_LABEL[k]).join(", ")}</span>
+        <span className="text-xs">· {keys.map((k) => PORTAL_LABEL[k]).join(", ")}</span>
       </p>
     )
   }

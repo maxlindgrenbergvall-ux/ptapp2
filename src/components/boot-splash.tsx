@@ -83,7 +83,7 @@ export function BootSplash({ ready, mode = "app" }: { ready: boolean; mode?: Boo
           window.sessionStorage.setItem("coavira:started", "1")
         } catch {}
       }
-      timer = window.setTimeout(() => setGone(true), 480)
+      timer = window.setTimeout(() => setGone(true), 460)
     }
     const tick = (now: number) => {
       if (entering && html.classList.contains("app-enter")) {
@@ -108,9 +108,10 @@ export function BootSplash({ ready, mode = "app" }: { ready: boolean; mode?: Boo
           setGone(true)
           return
         }
-        // Landa på nästa hela varv, minst ett tredjedels varv bort.
-        const distance = Math.ceil((angle + 120) / 360) * 360 - angle
-        const duration = Math.min(1.1, Math.max(0.6, (2 * distance) / SPIN_DEG_PER_S))
+        // Landa på nästa hela varv, minst ett sjättedels varv bort.
+        // v96: kortare inbromsning (0,4–0,75 s i stället för 0,6–1,1 s) – appen syns tidigare.
+        const distance = Math.ceil((angle + 60) / 360) * 360 - angle
+        const duration = Math.min(0.75, Math.max(0.4, (2 * distance) / SPIN_DEG_PER_S))
         settling = { from: angle, distance, start: now, duration }
       }
       if (settling) {

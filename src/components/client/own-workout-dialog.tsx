@@ -1,5 +1,6 @@
 "use client"
 
+import { openPass } from "@/lib/offline-pass"
 import { AdaptiveFields } from "@/components/workouts/adaptive-fields"
 import { Plus, Trash2 } from "lucide-react"
 import { useRouter } from "next/navigation"
@@ -91,7 +92,7 @@ export function OwnWorkoutDialog({
       return
     }
     toast.success("Passet är skapat", { description: "Logga seten – dina PT:er ser passet som underlag." })
-    router.push(`/klient/pass/${id}`)
+    openPass(router, id)
   }
 
   return (

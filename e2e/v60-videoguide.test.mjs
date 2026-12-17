@@ -23,7 +23,6 @@ const p = await ctx.newPage()
 p.on("pageerror", (e) => errors.push(`${p.url()} pageerror: ${e.message}`))
 p.on("console", (m) => m.type() === "error" && !/Failed to load resource|ERR_FAILED|net::/.test(m.text()) && errors.push(`${p.url()} console: ${m.text()}`))
 const KEY = "coavira:demo:v5"
-const demo = () => p.evaluate((k) => JSON.parse(localStorage[k]).data, KEY)
 const patch = async (fn) => {
   await p.evaluate(
     ([k, src]) => {

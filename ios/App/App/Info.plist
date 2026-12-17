@@ -78,13 +78,13 @@
 	<key>NSCalendarsUsageDescription</key>
 	<string>Coavira visar dina möten i Mina pass så att du ser när du är upptagen innan du bokar. Mötena stannar på telefonen och Coavira ändrar aldrig i din kalender.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Coavira använder kameran för att skanna streckkoder på livsmedel, ta profilbild och för videosamtal med din PT.</string>
+	<string>Coavira använder kameran när du skannar streckkoder på livsmedel, tar en profilbild eller har videosamtal med din PT. Inget spelas in eller sparas utan att du väljer det.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Coavira läser aktiv energi, aktiv tid, steg och träningspass från Hälsa så att du ser hur mycket du förbränt bredvid kosten och träningen. Coavira skriver aldrig till Hälsa.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Coavira använder mikrofonen för röst- och videosamtal med din PT.</string>
+	<string>Coavira använder mikrofonen under röst- och videosamtal med din PT. Samtalen spelas aldrig in.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Coavira behöver åtkomst till dina bilder när du väljer profilbild eller skickar en bild i chatten.</string>
+	<string>Coavira öppnar dina bilder bara när du själv väljer en profilbild eller skickar en bild i chatten.</string>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 	<!-- Bara standardkryptering (HTTPS/TLS): undantagen från exportdeklaration (slipper frågan vid varje uppladdning). -->

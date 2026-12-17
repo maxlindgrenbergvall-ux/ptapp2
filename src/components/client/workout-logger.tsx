@@ -1,5 +1,6 @@
 "use client"
 
+import { leavePass } from "@/lib/offline-pass"
 import { ArrowLeft, Check, ChevronDown, ClipboardCheck, Clock, Eye, History, Info, Minus, Pencil, PlayCircle, Plus, Repeat, ShieldCheck, Timer, Trash2, TrendingDown, TrendingUp, TriangleAlert, X } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -160,7 +161,7 @@ export function WorkoutLogger({ workoutId, mode = "client", backHref }: { workou
             variant="ghost"
             size="icon"
             aria-label="Tillbaka"
-            onClick={() => (window.history.length > 1 ? router.back() : router.push(home))}
+            onClick={() => leavePass(router, home)}
           >
             <ArrowLeft />
           </Button>
@@ -344,7 +345,7 @@ export function WorkoutLogger({ workoutId, mode = "client", backHref }: { workou
                 if (!(await confirmDialog({ title: `Ta bort "${workout.name}"?`, confirmLabel: "Ta bort", destructive: true }))) return
                 actions.deleteOwnWorkout(workout.id)
                 toast("Passet är borttaget")
-                router.push(home)
+                leavePass(router, home)
               }}
             >
               <Trash2 /> Ta bort passet
@@ -367,7 +368,7 @@ export function WorkoutLogger({ workoutId, mode = "client", backHref }: { workou
             const error = actions.verifyWorkout(workout.id, comment)
             if (error) return toast.error(error)
             toast.success("Passet är klarmarkerat", { description: `${clientName ?? "Klienten"} ser din kontroll och kommentar.` })
-            router.push(home)
+            leavePass(router, home)
           }}
         />
       ) : (
@@ -393,7 +394,7 @@ export function WorkoutLogger({ workoutId, mode = "client", backHref }: { workou
             if (comment && pt) actions.sendMessage(me.id, comment, workout.id, { trainerId: pt })
             return { commentSent: Boolean(comment && pt), durationSec }
           }}
-          onDone={() => router.push(home)}
+          onDone={() => leavePass(router, home)}
         />
       )}
     </div>

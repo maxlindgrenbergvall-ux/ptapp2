@@ -86,7 +86,7 @@ export function ClientProfileSettings() {
           </span>
         </Link>
         <div className="px-4 pb-4 sm:px-6">
-          {goals?.goals.length ? <GoalPills goals={goals.goals} size="sm" /> : <p className="text-sm text-muted-foreground">Du har inte valt några mål än.</p>}
+          {goals?.goals.length ? <GoalPills goals={goals.goals} size="sm" /> : <p className="text-sm text-muted-foreground">Du har inte valt några mål än. <Link href="/klient/intro" className="font-medium text-primary underline-offset-4 hover:underline">Sätt upp mål</Link></p>}
         </div>
       </Card>
 

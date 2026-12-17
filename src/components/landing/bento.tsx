@@ -16,7 +16,6 @@
  */
 import { animate, AnimatePresence, LayoutGroup, motion, useInView, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion"
 import {
-  Activity,
   BadgeCheck,
   CalendarCheck,
   CalendarDays,

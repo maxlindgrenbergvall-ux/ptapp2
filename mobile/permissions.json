@@ -1,0 +1,41 @@
+{
+  "$comment": "Tillåt-texterna (v96) – en källa för iOS (Info.plist) och listan över Android-behörigheter. Ändra här och kör: node scripts/permissions.mjs --write. Samma ton i alla: vad Coavira gör, när, och vad den aldrig gör. e2e/permissions.unit.mjs kontrollerar att apparna stämmer med filen.",
+  "permissions": [
+    {
+      "name": "Kamera",
+      "ios": ["NSCameraUsageDescription"],
+      "android": ["android.permission.CAMERA"],
+      "text": "Coavira använder kameran när du skannar streckkoder på livsmedel, tar en profilbild eller har videosamtal med din PT. Inget spelas in eller sparas utan att du väljer det."
+    },
+    {
+      "name": "Mikrofon",
+      "ios": ["NSMicrophoneUsageDescription"],
+      "android": ["android.permission.RECORD_AUDIO", "android.permission.MODIFY_AUDIO_SETTINGS"],
+      "text": "Coavira använder mikrofonen under röst- och videosamtal med din PT. Samtalen spelas aldrig in."
+    },
+    {
+      "name": "Bilder",
+      "ios": ["NSPhotoLibraryUsageDescription"],
+      "android": [],
+      "text": "Coavira öppnar dina bilder bara när du själv väljer en profilbild eller skickar en bild i chatten."
+    },
+    {
+      "name": "Kalender",
+      "ios": ["NSCalendarsFullAccessUsageDescription", "NSCalendarsUsageDescription"],
+      "android": ["android.permission.READ_CALENDAR"],
+      "text": "Coavira visar dina möten i Mina pass så att du ser när du är upptagen innan du bokar. Mötena stannar på telefonen och Coavira ändrar aldrig i din kalender."
+    },
+    {
+      "name": "Hälsa",
+      "ios": ["NSHealthShareUsageDescription"],
+      "android": [],
+      "text": "Coavira läser aktiv energi, aktiv tid, steg och träningspass från Hälsa så att du ser hur mycket du förbränt bredvid kosten och träningen. Coavira skriver aldrig till Hälsa."
+    },
+    {
+      "name": "Notiser",
+      "ios": [],
+      "android": ["android.permission.POST_NOTIFICATIONS"],
+      "text": "Notiser om nya meddelanden, bokningar och ändrade pass – frågan visas av systemet (ingen egen text)."
+    }
+  ]
+}

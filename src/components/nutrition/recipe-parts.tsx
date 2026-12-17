@@ -109,7 +109,8 @@ export function RecipeImage({
         <img
           src={sized(recipe.imageUrl, size === "thumb" ? 200 : 1200)}
           srcSet={size === "thumb" ? `${sized(recipe.imageUrl, 200)} 1x, ${sized(recipe.imageUrl, 320)} 2x` : undefined}
-          alt={recipe.name}
+          // Miniatyren står bredvid receptets namn – samma text två gånger blir bara brus i skärmläsaren.
+          alt={size === "thumb" ? "" : recipe.name}
           loading="lazy"
           decoding="async"
           onLoad={() => setState("ok")}

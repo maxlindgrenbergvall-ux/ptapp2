@@ -3,7 +3,7 @@
 import { CalendarDays, Home, LineChart, MessageCircle, Search, Utensils } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import type * as React from "react"
+import * as React from "react"
 
 import { AccountGate } from "@/components/account/account-gate"
 import { AppMenu } from "@/components/app-menu"
@@ -21,6 +21,11 @@ import { useKeyboardOpen } from "@/lib/use-keyboard-open"
 import { cn } from "@/lib/utils"
 import { MarketingPrompt } from "@/components/settings/marketing-prompt"
 import { useOnboardingGuard } from "@/components/onboarding/use-onboarding-guard"
+import { useOfflinePass } from "@/lib/offline-pass"
+
+// v96: passloggern laddas i förväg (när appen är ledig), så att ett pass kan öppnas även utan nät.
+const loadLogger = () => import("@/components/client/workout-logger")
+const OfflineLogger = React.lazy(() => loadLogger().then((m) => ({ default: m.WorkoutLogger })))
 
 // v58: etiketterna kommer från ordboken (nav.*) – byter språk direkt.
 const NAV: { href: string; label: MessageKey; icon: typeof Home; exact?: boolean; also?: string[] }[] = [
@@ -45,6 +50,13 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
   // Intro-flödet inte klart enligt databasen (äldre token utan flaggan): dit först (v31).
   const blocked = useOnboardingGuard()
   const keyboardOpen = useKeyboardOpen()
+  const offlinePass = useOfflinePass(pathname)
+  React.useEffect(() => {
+    const warm = () => void loadLogger().catch(() => {})
+    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number }
+    if (w.requestIdleCallback) w.requestIdleCallback(warm)
+    else window.setTimeout(warm, 1500)
+  }, [])
   // Under ett pågående pass (och i intro-flödet) tar vyn hela skärmen – inga distraktioner.
   // v42: en öppen konversation är en ren chattvy i helskärm (tillbaka-pilen leder till inkorgen).
   const focusMode = pathname.startsWith("/klient/pass/") || pathname.startsWith("/klient/chatt/") || pathname === "/klient/intro" || blocked
@@ -79,10 +91,10 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
             <NotificationBell />
             <Link
               href="/klient/profil"
-              aria-label="Profilinställningar"
               className="ml-0.5 flex size-9 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
             >
-              <PersonAvatar name={me.name} src={client?.avatarUrl} className="size-8" />
+              <PersonAvatar name={me.name} src={client?.avatarUrl} className="size-8" decorative />
+              <span className="sr-only">Profilinställningar</span>
             </Link>
           </div>
         </header>
@@ -94,7 +106,13 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
       <main className={cn("flex-1", !focusMode && "px-4 pt-4 pb-[calc(6rem+var(--safe-bottom))]")}>
         {/* v65: uppdaterat avtal (communityreglerna) och avstängning. */}
         {!blocked && <AccountGate />}
-        {blocked ? null : children}
+        {blocked ? null : offlinePass ? (
+          <React.Suspense fallback={null}>
+            <OfflineLogger workoutId={offlinePass} />
+          </React.Suspense>
+        ) : (
+          children
+        )}
       </main>
       {!focusMode && (
         <nav

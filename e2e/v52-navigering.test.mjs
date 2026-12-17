@@ -184,13 +184,15 @@ await p.goto(base + "/pt")
 await p.waitForSelector("[data-testid=pt-bottom-nav]")
 const tabs = p.locator("[data-testid=pt-bottom-nav] a")
 check((await tabs.count()) === 5, "fem flikar i bottenmenyn")
-check((await tabs.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label").split(",")[0]))).join(",") === "Översikt,Kalender,Passbyggare,Kostscheman,Meddelanden", "Översikt, Kalender, Passbyggare, Kostscheman, Meddelanden")
+check((await tabs.evaluateAll((els) => els.map((e) => e.getAttribute("title")))).join(",") === "Översikt,Kalender,Passbyggare,Kostscheman,Meddelanden", "Översikt, Kalender, Passbyggare, Kostscheman, Meddelanden")
+// v96: flikens namn är den synliga texten (röststyrning: "tryck på Kalender").
+check((await tabs.evaluateAll((els) => els.map((e) => e.querySelector(".truncate")?.textContent.trim()))).join(",") === "Översikt,Kalender,Pass,Kost,Chatt", "flikarna heter det som syns: Översikt, Kalender, Pass, Kost, Chatt")
 const nav = await p.locator("[data-testid=pt-bottom-nav]").boundingBox()
 check(Math.abs(nav.y + nav.height - 844) <= 1 && nav.width === 390, "menyn sitter fast längst ner, i full bredd")
 check((await p.evaluate(() => document.documentElement.scrollWidth)) <= 390, "ingen sidledsrullning på 390 px")
 check((await p.locator("[data-testid=pt-bottom-nav] a[aria-current=page]").getAttribute("href")) === "/pt", "Översikt är markerad")
 for (const [label, path] of [["Kalender", "/pt/kalender"], ["Passbyggare", "/pt/pass"], ["Kostscheman", "/pt/kost"], ["Meddelanden", "/pt/meddelanden"]]) {
-  await p.locator(`[data-testid=pt-bottom-nav] a[aria-label^="${label}"]`).click()
+  await p.locator(`[data-testid=pt-bottom-nav] a[title="${label}"]`).click()
   await p.waitForURL(base + path)
   await p.waitForSelector(`[data-testid=pt-bottom-nav] a[aria-current=page][href="${path}"]`)
   // Sidans sista innehåll hamnar inte bakom menyn.

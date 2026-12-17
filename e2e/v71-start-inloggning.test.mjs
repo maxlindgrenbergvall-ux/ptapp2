@@ -113,7 +113,11 @@ if (supabaseMode) {
   await p.reload({ waitUntil: "commit" })
   check(!(await p.evaluate(() => document.documentElement.classList.contains("app-enter"))), "vid vanlig laddning: ingen ingångsövergång")
   await p.waitForSelector("[data-testid=client-bottom-nav] a")
+  const shownAfter = rest.filter((r) => r.at >= reloadStart).length
+  // v96: vid vanlig laddning visas sparad data direkt och färsk data hämtas i bakgrunden – räkna alla anrop.
+  await p.waitForLoadState("networkidle")
   const control = rest.filter((r) => r.at >= reloadStart).length
+  check(shownAfter < control, `snabb start: appen visas från sparad data innan den färska hämtningen är klar (${shownAfter} av ${control} anrop)`)
   check(afterHandoff < control / 2, `appen visar överlämnad data direkt: ${afterHandoff} databasanrop efter sidbytet mot ${control} vid vanlig laddning`)
   console.log(`     (${arrived - clicked} ms från klick till appens sida, ${ready} ms till appen syns)`)
 }

@@ -131,7 +131,7 @@ export function ExtraFood({ date }: { date: ISODate }) {
         </p>
       )}
       <div className="space-y-2">
-        <h3 className="text-sm font-semibold">Logga mat</h3>
+        <h2 className="text-sm font-semibold">Logga mat</h2>
         {/* Måltiden – förvald efter klockan, ett tryck för att byta. */}
         <MealChips value={meal} onChange={setMeal} />
       </div>
@@ -162,9 +162,9 @@ export function ExtraFood({ date }: { date: ISODate }) {
       {/* Snabbval: ett tryck loggar samma mängd som förra gången. */}
       {recent.length > 0 && (
         <section className="space-y-1.5" aria-labelledby="quick-title">
-          <h4 id="quick-title" className="text-xs font-medium text-muted-foreground">
+          <h3 id="quick-title" className="text-xs font-medium text-muted-foreground">
             Snabbval · till {MEAL_LABEL[meal].toLowerCase()}
-          </h4>
+          </h3>
           <ul className="divide-y rounded-xl border" data-testid="quick-recent">
             {recent.slice(0, 6).map(({ product, grams }) => {
               const kcal = quickEntry(product, grams).kcal
@@ -211,12 +211,12 @@ export function ExtraFood({ date }: { date: ISODate }) {
         <section className="space-y-3" aria-label="Loggat" data-testid="food-log">
           {groups.map((g) => (
             <div key={g.meal ?? "other"} className="space-y-1">
-              <h4 className="flex items-baseline justify-between px-1 text-xs font-semibold text-muted-foreground">
+              <h3 className="flex items-baseline justify-between px-1 text-xs font-semibold text-muted-foreground">
                 <span>{g.label}</span>
                 <span className="tabular">
                   <AnimatedNumber value={g.kcal} /> kcal
                 </span>
-              </h4>
+              </h3>
               <ul className="divide-y rounded-xl bg-muted/50">
                 {g.entries.map((e) => (
                   <li

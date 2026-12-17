@@ -60,10 +60,12 @@ export function AppMenu({ suffix, className }: { suffix?: string; className?: st
           "-ml-1.5 flex items-center gap-2 rounded-lg px-1.5 py-1 font-semibold tracking-tight outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 data-[state=open]:bg-muted",
           className
         )}
-        aria-label={`${BRAND.name}-menyn`}
+        // Namnet börjar med den synliga texten (WCAG 2.5.3), t.ex. "Coavira PT, meny".
+        aria-label={`${BRAND.name}${suffix ? ` ${suffix}` : ""}, meny`}
       >
         <BrandMark size="sm" />
         {BRAND.name}
+        {suffix && " "}
         {suffix && <span className="text-xs font-normal text-muted-foreground">{suffix}</span>}
         <ChevronDown className="size-4 text-muted-foreground transition-transform [[data-state=open]_&]:rotate-180" />
       </DropdownMenuTrigger>

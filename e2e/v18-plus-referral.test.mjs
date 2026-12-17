@@ -122,7 +122,7 @@ await p.waitForSelector("text=Köpet avbröts")
 ok("avbrutet köp visar besked")
 
 // Menyn
-await p.click("[aria-label='Coavira-menyn']:visible")
+await p.click("[aria-label^='Coavira'][aria-label$=', meny']:visible")
 check(await p.locator("role=menuitem >> text=Bjud in & tjäna").isVisible(), "menyn har Bjud in & tjäna")
 check(await p.locator("role=menuitem >> text=Coavira Plus").isVisible(), "menyn har Coavira Plus")
 await p.keyboard.press("Escape")
@@ -137,7 +137,7 @@ check((await p.locator("a[href^='mailto:?subject=']").getAttribute("href")).incl
 check((await p.locator("[data-testid=plus-lock]").count()) === 0, "PT:er har inga Plus-lås")
 await p.screenshot({ path: `${out}/v18-inbjudningar-pt.png`, fullPage: true })
 await p.goto(base + "/pt")
-await p.click("[aria-label='Coavira-menyn']:visible")
+await p.click("[aria-label^='Coavira'][aria-label$=', meny']:visible")
 check(await p.locator("role=menuitem >> text=Bjud in & tjäna").isVisible(), "PT-menyn har Bjud in & tjäna")
 check((await p.locator("role=menuitem >> text=Coavira Plus").count()) === 0, "PT-menyn har inte Coavira Plus")
 await p.keyboard.press("Escape")

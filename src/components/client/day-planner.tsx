@@ -1,5 +1,6 @@
 "use client"
 
+import { PassLink } from "@/components/workouts/pass-link"
 import { CalendarPlus, Check, ChevronLeft, ChevronRight, Dumbbell, History, Layers, Play, Trash2, Utensils } from "lucide-react"
 import Link from "next/link"
 import * as React from "react"
@@ -24,7 +25,7 @@ import { setsDone, setsTotal } from "@/lib/training"
 import { cn } from "@/lib/utils"
 import type { ID, ISODate, ScheduledWorkout, WorkoutTemplate } from "@/types/domain"
 
-const WEEKDAYS = ["M", "T", "O", "T", "F", "L", "S"]
+const WEEKDAYS = ["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"]
 /** Hur långt man kan bläddra i veckoremsan. */
 export const WEEKS_BACK = 4
 export const WEEKS_AHEAD = 4
@@ -138,7 +139,8 @@ export function WeekStrip({
                 data-planned={d.planned || undefined}
                 aria-pressed={isSelected}
                 aria-current={isToday ? "date" : undefined}
-                aria-label={`${formatDay(d.date)}${isToday ? " (idag)" : ""}${status}`}
+                // "Mån 14 december …": börjar med det som syns på knappen (WCAG 2.5.3, röststyrning).
+                aria-label={`${formatDay(d.date).replace(/^\S+/, (w) => w.slice(0, 3))}${isToday ? " (idag)" : ""}${status}`}
                 tabIndex={isSelected ? 0 : -1}
                 onClick={() => onSelect(d.date)}
                 className={cn(
@@ -149,7 +151,7 @@ export function WeekStrip({
                   isToday && !isSelected && "ring-1 ring-primary/60 ring-inset"
                 )}
               >
-                <span aria-hidden>{WEEKDAYS[i]}</span>
+                <span aria-hidden>{WEEKDAYS[i]} </span>
                 <span aria-hidden className={cn("text-sm font-semibold tabular", !isSelected && "text-foreground")}>
                   {parseISODate(d.date).getDate()}
                 </span>
@@ -225,7 +227,7 @@ export function WorkoutDayCard({ workout: w, clientId, future }: { workout: Sche
         {future ? (
           <div className="grid grid-cols-[1fr_auto] gap-2">
             <Button asChild variant="outline" className="w-full">
-              <Link href={`/klient/pass/${w.id}`}>Visa passet</Link>
+              <PassLink id={w.id}>Visa passet</PassLink>
             </Button>
             {removable && (
               <Button
@@ -243,10 +245,10 @@ export function WorkoutDayCard({ workout: w, clientId, future }: { workout: Sche
           </div>
         ) : w.status !== "completed" ? (
           <Button asChild size="lg" className="h-12 w-full bg-brand text-base text-brand-foreground hover:bg-brand/90">
-            <Link href={`/klient/pass/${w.id}`}>
+            <PassLink id={w.id}>
               <Play className="fill-current" />
               {w.status === "in_progress" ? "Fortsätt passet" : "Starta passet"}
-            </Link>
+            </PassLink>
           </Button>
         ) : (
           // v52: avklarat pass → historiken (vikter, reps och set) i en modal.

@@ -1188,6 +1188,12 @@ function loadDemo(): AppData {
 class SyncEngine extends LocalEngine {
   me: Me | null = null
   outbox: Outbox | null = null
+  /**
+   * v96: appen visar sparad data direkt vid start. Kön skickas inte förrän färsk
+   * data har hämtats – annars kan en ändring hinna sparas och lämna kön innan
+   * den färska hämtningen (som inte har den) skriver över, och synas försvinna.
+   */
+  private held = false
   private flushing = false
   private retryTimer: number | undefined
 
@@ -1204,6 +1210,16 @@ class SyncEngine extends LocalEngine {
     this.outbox = new Outbox(outboxKey(me.id))
   }
 
+  /** Håll kön tills färsk data har hämtats (se `held`). */
+  hold() {
+    this.held = true
+  }
+  /** Släpp kön och skicka det som väntar. */
+  release() {
+    this.held = false
+    void this.flush()
+  }
+
   get pending() {
     return this.outbox?.size ?? 0
   }
@@ -1217,7 +1233,7 @@ class SyncEngine extends LocalEngine {
 
   flush = async () => {
     const { outbox, me } = this
-    if (!outbox || !me || this.flushing) return
+    if (!outbox || !me || this.flushing || this.held) return
     this.flushing = true
     window.clearTimeout(this.retryTimer)
     try {
@@ -1288,6 +1304,21 @@ function SupabaseProvider({ children, role }: { children: React.ReactNode; role:
         void rememberMe(sb, handoff.me)
         return
       }
+      // v96: snabb start – senaste sparade datan för kontot visas direkt (ingen väntan på
+      // nätet bakom laddningsskärmen) och ersätts tyst när den färska datan har hämtats.
+      const { data: local } = await sb.auth.getSession()
+      if (cancelled) return
+      const uid = local.session?.user.id
+      if (uid) migrateLegacyKeys(uid)
+      const cachedStart = uid ? readCache(uid) : null
+      // Inte mitt i intro-flödet: där ändras kontots status hela tiden (och styr vilken sida som visas).
+      const showingCache = Boolean(cachedStart && cachedStart.me.id === uid && cachedStart.me.role === role && cachedStart.me.onboardingCompleted !== false)
+      if (cachedStart && showingCache) {
+        engine.hold()
+        engine.start(cachedStart.me)
+        engine.apply({ type: "hydrate", data: replay(cachedStart.data, engine.outbox!.actions) })
+        setMe(cachedStart.me)
+      }
       const { loadRemote, OfflineError, OnboardingRequired } = await import("@/lib/data/supabase-source")
       try {
         const loaded = await loadRemote(sb)
@@ -1296,13 +1327,22 @@ function SupabaseProvider({ children, role }: { children: React.ReactNode; role:
           router.replace(HOME_FOR_ROLE[loaded.me.role])
           return
         }
-        engine.start(loaded.me)
+        if (!showingCache || engine.me?.id !== loaded.me.id) engine.start(loaded.me)
         engine.apply({ type: "hydrate", data: replay(loaded.data, engine.outbox!.actions) })
-        setMe(loaded.me)
-        void engine.flush()
+        // Samma konto som i cachen: behåll objektet om inget ändrats (annars startar realtiden om i onödan).
+        setMe((prev) => (prev && JSON.stringify(prev) === JSON.stringify(loaded.me) ? prev : loaded.me))
+        engine.release()
         void rememberMe(sb, loaded.me)
       } catch (e) {
         if (cancelled) return
+        // Kön släpps bara när appen fortsätter med den sparade datan. Vid utgången inloggning
+        // ligger den kvar (skickas efter nästa inloggning) i stället för att nekas och kastas.
+        if (e instanceof OfflineError && showingCache) {
+          // Ingen kontakt: den sparade datan visas redan – kön skickas när nätet är tillbaka.
+          engine.release()
+          setSync({ status: "offline", pending: engine.pending })
+          return
+        }
         if (e instanceof OfflineError) {
           // Ingen kontakt: starta från senaste cache (sessionen finns lokalt i cookien).
           const { data: s } = await sb.auth.getSession()
@@ -1324,6 +1364,12 @@ function SupabaseProvider({ children, role }: { children: React.ReactNode; role:
         }
         if (e instanceof Error && e.message === "Inte inloggad") {
           router.replace(`/logga-in?next=${encodeURIComponent(window.location.pathname)}`)
+          return
+        }
+        if (showingCache) {
+          // Appen fungerar redan med den sparade datan – visa inte en felsida över den.
+          engine.release()
+          setSync({ status: "error", pending: engine.pending })
           return
         }
         setError(e instanceof Error ? e.message : "Kunde inte ladda data")

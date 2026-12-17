@@ -225,8 +225,6 @@ const de: Dictionary = {
     start: "Ausgangsposition",
     move: "Bewegung",
     control: "Kontrolle / Atmung",
-    show: "Videoanleitung für {name} zeigen",
-    hide: "Videoanleitung ausblenden",
     animation: "Animierte Anleitung",
     video: "Videoanleitung",
     steps: {

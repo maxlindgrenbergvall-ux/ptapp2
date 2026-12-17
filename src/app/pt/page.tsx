@@ -107,7 +107,7 @@ export default function PtOverviewPage() {
         {/* v52: korten är klickbara – klientlistan, veckans pass och följsamhet över tid. */}
         <TileButton
           testId="kpi-clients"
-          label={`Aktiva klienter: ${activeClients.length}. Visa klientlistan`}
+          hint="Visa klientlistan"
           onClick={() => {
             setFilter("active")
             setQuery("")
@@ -116,10 +116,10 @@ export default function PtOverviewPage() {
         >
           <StatTile label="Aktiva klienter" value={activeClients.length} sub={`${clients.length} totalt · visa listan`} icon={Users} />
         </TileButton>
-        <TileButton testId="kpi-sessions" label={`Loggade pass senaste 7 dagarna: ${loggedThisWeek}. Visa veckans pass`} onClick={() => setKpi("sessions")}>
+        <TileButton testId="kpi-sessions" hint="Visa veckans pass" onClick={() => setKpi("sessions")}>
           <StatTile label="Loggade pass, 7 dagar" value={loggedThisWeek} sub={`${upcoming.rows.length} inbokade kommande 7 dagar`} icon={Activity} />
         </TileButton>
-        <TileButton testId="kpi-adherence-tile" label={`Snittföljsamhet ${avgAdherence === null ? "saknas" : `${avgAdherence} procent`}. Visa över tid`} onClick={() => setKpi("adherence")}>
+        <TileButton testId="kpi-adherence-tile" hint="Visa över tid" onClick={() => setKpi("adherence")}>
           <StatTile
             label="Snittföljsamhet, 4 v"
             value={avgAdherence === null ? "–" : `${avgAdherence} %`}
@@ -151,12 +151,13 @@ export default function PtOverviewPage() {
                 className="h-9 w-full sm:w-56"
                 aria-label="Sök klient"
               />
+              {/* Filterknappar utan egna paneler: aria-controls skulle peka på något som inte finns. */}
               <Tabs value={filter} onValueChange={(v) => setFilter(v as Filter)}>
                 <TabsList>
-                  <TabsTrigger value="all">Alla</TabsTrigger>
-                  <TabsTrigger value="active">Aktiva</TabsTrigger>
-                  <TabsTrigger value="paused">Pausade</TabsTrigger>
-                  <TabsTrigger value="pending">Nya</TabsTrigger>
+                  <TabsTrigger value="all" aria-controls={undefined}>Alla</TabsTrigger>
+                  <TabsTrigger value="active" aria-controls={undefined}>Aktiva</TabsTrigger>
+                  <TabsTrigger value="paused" aria-controls={undefined}>Pausade</TabsTrigger>
+                  <TabsTrigger value="pending" aria-controls={undefined}>Nya</TabsTrigger>
                 </TabsList>
               </Tabs>
             </div>
@@ -170,7 +171,9 @@ export default function PtOverviewPage() {
                   <TableHead className="hidden md:table-cell">Senaste pass</TableHead>
                   <TableHead className="hidden lg:table-cell">Nästa pass</TableHead>
                   <TableHead className="w-40">Följsamhet</TableHead>
-                  <TableHead className="w-8 pr-6" />
+                  <TableHead className="w-8 pr-6">
+                    <span className="sr-only">Öppna</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

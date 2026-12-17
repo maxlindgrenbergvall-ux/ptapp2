@@ -92,7 +92,7 @@ export function ProgressOverview({ clientId }: { clientId: ID }) {
             </p>
           </>
         )}
-        <p className="mt-1 px-1 text-[11px] leading-snug text-muted-foreground/80" data-testid="goal-disclaimer">
+        <p className="mt-1 px-1 text-[11px] leading-snug text-muted-foreground" data-testid="goal-disclaimer">
           {GOAL_DISCLAIMER}
         </p>
       </section>
@@ -118,7 +118,7 @@ function StatCard({ card, icon: Icon, testId }: { card: SummaryCard; icon: typeo
         <Icon className="size-3.5 text-primary" aria-hidden /> {card.title}
       </p>
       <p
-        className={cn("text-2xl leading-none font-bold tracking-tight tabular", card.trend === "good" && "text-success", card.trend === "bad" && "text-warning")}
+        className={cn("text-2xl leading-none font-bold tracking-tight tabular", card.trend === "good" && "text-success", card.trend === "bad" && "text-amber-700 dark:text-warning")}
         data-testid={`${testId}-value`}
       >
         {card.estimated && card.value !== "–" ? <span className="mr-0.5 text-base font-semibold text-muted-foreground">≈</span> : null}

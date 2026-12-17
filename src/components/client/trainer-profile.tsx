@@ -349,7 +349,7 @@ export function OfferingBadges({ trainer, className }: { trainer: Trainer; class
 /** Tydlig tagg för PT:er som säljer kostschema – samma på söksidan och PT-profilen. */
 export function NutritionTag({ className }: { className?: string }) {
   return (
-    <Badge className={cn("gap-1 bg-success/15 text-success", className)} data-testid="nutrition-tag">
+    <Badge className={cn("gap-1 bg-success/15 text-[color-mix(in_oklab,var(--color-success)_65%,var(--color-foreground))]", className)} data-testid="nutrition-tag">
       <Salad /> Kostschema
     </Badge>
   )

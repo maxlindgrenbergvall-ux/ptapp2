@@ -229,8 +229,6 @@ const sv = {
     start: "Utgångsläge",
     move: "Rörelse",
     control: "Kontroll / andning",
-    show: "Visa videoguide för {name}",
-    hide: "Dölj videoguiden",
     animation: "Animerad guide",
     video: "Videoguide",
     steps: {

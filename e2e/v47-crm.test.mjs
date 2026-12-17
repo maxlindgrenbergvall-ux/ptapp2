@@ -1,9 +1,10 @@
+// Enklast: node scripts/e2e.mjs crm (startar mocken och servern med rätt miljö).
 // E2E för v47: internt CRM (/admin/leads) i demoläge mot e2e/mock-crm.mjs.
 // Inget når internet: webbplatser, Resend och sök-API:t spelas av testservern.
 //   node e2e/mock-crm.mjs &
 //   CRM_DEMO=1 CRM_FETCH_MOCK_ORIGIN=http://localhost:54810 CRM_MX_MOCK=elinpt.se,viktorcoaching.se,sats.se,gymkedjan.example \
 //   RESEND_API_KEY=re_test RESEND_API_BASE=http://localhost:54810 CRM_FROM_EMAIL="Test på Coavira <test@mail.coavira.fit>" \
-//   BRAVE_SEARCH_API_KEY=test-key CRM_SEARCH_API_BASE=http://localhost:54810 CRM_MIN_GAP_SECONDS=20 \
+//   BRAVE_SEARCH_API_KEY=test-key CRM_SEARCH_API_BASE=http://localhost:54810 CRM_MIN_GAP_SECONDS=20 CRM_JITTER_SECONDS=0 \
 //   CRM_WINDOW_START_HOUR=0 CRM_WINDOW_END_HOUR=24 CRM_SEND_WEEKENDS=1 \
 //   RESEND_WEBHOOK_SECRET=whsec_dGVzdC1oZW1saWdoZXQtZm9yLWNybQ== CRON_SECRET=test-cron-secret-123456 npm start
 //   BASE_URL=http://localhost:3000 node e2e/v47-crm.test.mjs

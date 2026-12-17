@@ -126,7 +126,6 @@ const appPhone = (name) => `
 /** Bild med position och vinkel (px i en 440 × 956-yta). */
 const at = (html, { left = 0, top = 0, width, rotate = 0, z = 1, cls = "" }) =>
   `<div class="asset ${cls}" style="left:${left}px;top:${top}px;width:${width}px;transform:rotate(${rotate}deg);z-index:${z}">${html}</div>`
-const pic = (name, cls = "") => `<img class="${cls}" src="${img(name)}" />`
 /**
  * Landningssidans telefon (rundade hörn 2.75rem). Skuggan från sajten klipps bort – den
  * slutar tvärt vid bildkanten och syns som en ruta mot en ljus telefon bakom.

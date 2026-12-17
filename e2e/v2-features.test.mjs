@@ -32,7 +32,13 @@ async function page(viewport, scheme = "light") {
   const ctx = await browser.newContext({ viewport, colorScheme: scheme, permissions: ["camera", "microphone"] })
   const p = await ctx.newPage()
   p.on("pageerror", (e) => errors.push(`${p.url()} pageerror: ${e.message}`))
-  p.on("console", (m) => m.type() === "error" && !/favicon/.test(m.text()) && errors.push(`${p.url()} console: ${m.text()}`))
+  p.on("console", (m) => {
+    if (m.type() !== "error" || /favicon/.test(m.text())) return
+    // Externa resurser (t.ex. receptfoton från en bildtjänst) kan svara fel i en testmiljö utan nät – inte appens fel.
+    const from = m.location()?.url ?? ""
+    if (/Failed to load resource/.test(m.text()) && from && !from.startsWith(base)) return
+    errors.push(`${p.url()} console: ${m.text()} ${from}`)
+  })
   return p
 }
 

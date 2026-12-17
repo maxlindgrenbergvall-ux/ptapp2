@@ -122,7 +122,8 @@ check(saved?.weeklyChangeKg === -0.5 && saved.targets.kcal === 2220, `rekomp: ta
 check(d.clients.find((c) => c.id === "c1").weightLog.at(-1).kg === 82.5, "vikten loggas i viktkurvan")
 
 // ------------------------------------------- 6. dagsmålet i kostdagboken ---
-check((await p.locator("[data-testid=goal-intro-banner]").count()) === 0, "påminnelsen om målen försvinner när de är satta")
+// v96: målsteget i "Kom igång" bockas av (eller kortet är borta när allt är klart).
+check((await p.locator("[data-testid=onboarding-card] [data-step=goals]:not([data-state=done])").count()) === 0, "påminnelsen om målen försvinner när de är satta")
 await p.goto(base + "/klient/kost")
 await p.waitForSelector("[data-testid=daily-nutrition]")
 const own = p.locator("[data-testid=own-nutrition-goal]")

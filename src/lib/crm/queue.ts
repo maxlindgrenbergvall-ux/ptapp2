@@ -28,6 +28,7 @@ import { APP_URL } from "@/lib/site"
  *                           appens egna mejl inte påverkas om ryktet skulle ta skada)
  *   CRM_REPLY_TO            valfritt – dit svaren går
  *   CRM_MIN_GAP_SECONDS / CRM_DAILY_CAP   valfritt – standard 90 s och 40 per dygn
+ *   CRM_JITTER_SECONDS                     valfritt – slumpad extra paus, standard 0–60 s (0 i testerna)
  *   CRM_WINDOW_START_HOUR / CRM_WINDOW_END_HOUR / CRM_SEND_WEEKENDS=1   valfritt – standard vardagar 8–17
  */
 export function queueConfig(): QueueConfig {
@@ -39,6 +40,7 @@ export function queueConfig(): QueueConfig {
   return {
     ...DEFAULT_QUEUE,
     minGapSeconds: num("CRM_MIN_GAP_SECONDS", DEFAULT_QUEUE.minGapSeconds, 20, 3600),
+    jitterSeconds: num("CRM_JITTER_SECONDS", DEFAULT_QUEUE.jitterSeconds, 0, 3600),
     dailyCap: num("CRM_DAILY_CAP", DEFAULT_QUEUE.dailyCap, 1, 500),
     windowStartHour: start,
     windowEndHour: Math.max(start + 1, num("CRM_WINDOW_END_HOUR", DEFAULT_QUEUE.windowEndHour, 1, 24)),

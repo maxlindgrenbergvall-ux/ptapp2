@@ -52,9 +52,14 @@ export function NutritionRingCard({ clientId }: { clientId: ID }) {
       <Link
         href="/klient/kost"
         className="mt-3 flex items-center gap-4 rounded-2xl border border-border/50 bg-gradient-to-br from-primary/[0.08] to-transparent p-3.5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label={`Dagens kost: ${Math.round(eaten.kcal)}${targets?.kcal ? ` av ${targets.kcal} kcal` : " kcal"}. Öppna Kost.`}
       >
-        <div className="relative grid size-24 shrink-0 place-items-center" data-testid="kcal-ring" data-pct={Math.round(kcalPct * 100)}>
+        {/* Allt i kortet är grafik (aria-hidden); skärmläsaren får samma sak som text i stället. */}
+        <span className="sr-only">
+          Dagens kost: {Math.round(eaten.kcal)}
+          {targets?.kcal ? ` av ${targets.kcal} kcal` : " kcal"}
+          {MACROS.map((m) => `, ${m.label.toLowerCase()} ${Math.round(eaten[m.key])}${targets?.[m.key] ? ` av ${Math.round(targets[m.key])}` : ""} g`).join("")}. Öppna Kost.
+        </span>
+        <div aria-hidden className="relative grid size-24 shrink-0 place-items-center" data-testid="kcal-ring" data-pct={Math.round(kcalPct * 100)}>
           <svg viewBox="0 0 100 100" aria-hidden className="absolute inset-0 -rotate-90">
             <circle cx="50" cy="50" r="42" fill="none" strokeWidth="8" className="stroke-foreground/10" />
             <motion.circle
@@ -70,7 +75,7 @@ export function NutritionRingCard({ clientId }: { clientId: ID }) {
               transition={reduce ? { duration: 0 } : SPRING}
             />
           </svg>
-          <div aria-hidden className="relative text-center leading-none">
+          <div className="relative text-center leading-none">
             <AnimatedNumber value={eaten.kcal} className="text-xl font-bold tabular" />
             <p className="mt-1 text-[10px] text-muted-foreground">{left !== null ? `${left.toLocaleString("sv-SE")} kvar` : "kcal"}</p>
           </div>

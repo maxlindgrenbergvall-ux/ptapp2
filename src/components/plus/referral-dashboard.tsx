@@ -304,7 +304,7 @@ function ReferralList({ referrals, trainer }: { referrals: Referral[]; trainer: 
             {r.status === "PENDING" ? (
               <Badge variant="outline">Väntar på verifiering</Badge>
             ) : r.referrerRewarded ? (
-              <Badge className="border-transparent bg-emerald-600/15 text-emerald-700 dark:text-emerald-400">
+              <Badge className="border-transparent bg-emerald-600/15 text-emerald-800 dark:text-emerald-400">
                 +{trainer ? `${REFERRAL_BOOST_DAYS} dagar Boost` : `${REFERRAL_PLUS_DAYS} dagar Plus`}
               </Badge>
             ) : (

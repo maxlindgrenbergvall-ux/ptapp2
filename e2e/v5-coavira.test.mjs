@@ -19,7 +19,9 @@ const fail = (m) => {
 const check = (c, m) => (c ? ok(m) : fail(m))
 const watch = (p) => {
   p.on("pageerror", (e) => errors.push(`${p.url()} pageerror: ${e.message}`))
-  p.on("console", (m) => m.type() === "error" && errors.push(`${p.url()} console: ${m.text()}`))
+  // "Failed to load resource" säger inte vilken adress – svaren nedan gör det.
+  p.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && errors.push(`${p.url()} console: ${m.text()}`))
+  p.on("response", (r) => r.status() >= 400 && errors.push(`${p.url()} ${r.status()}: ${r.request().method()} ${r.url()}`))
   p.on("dialog", (d) => void d.accept())
   return p
 }
@@ -165,7 +167,7 @@ await tentative.waitFor()
 check((await tentative.getAttribute("aria-label")).includes("dra för att föreslå en ny tid"), "preliminärt pass är markerat som flyttbart")
 
 // Lås: bekräftat pass går inte att flytta.
-const locked = p.locator('button[aria-label*="Bekräftat pass: Sara Lindqvist, 07:00–08:00"]')
+const locked = p.locator('button[aria-label^="Sara Lindqvist, 07:00–08:00"][aria-label*="Bekräftat pass"]')
 const lb = await locked.boundingBox()
 await p.mouse.move(lb.x + lb.width / 2, lb.y + 10)
 await p.mouse.down()
@@ -240,7 +242,7 @@ await closeBell(p)
 await p.click('[role=tab]:has-text("Dag")')
 await p.click('button[aria-label="Nästa"]')
 await p.click('button[aria-label="Nästa"]')
-const locked2 = p.locator('button[aria-label*="Bekräftat pass: Sara Lindqvist, 15:00–16:00"]')
+const locked2 = p.locator('button[aria-label^="Sara Lindqvist, 15:00–16:00"][aria-label*="Bekräftat pass"]')
 await locked2.waitFor()
 check((await locked2.count()) === 1 && !(await locked2.getAttribute("aria-label")).includes("dra för att"), "accepterat pass är låst")
 

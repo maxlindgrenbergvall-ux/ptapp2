@@ -48,7 +48,7 @@ export function OfferCard({
             {trainer && <span>· {trainer.name}</span>}
             {offer.validUntil && <span>· t.o.m. {formatShort(offer.validUntil)}</span>}
           </p>
-          {reason && <p className="mt-0.5 text-[11px] text-muted-foreground/80">{reason}</p>}
+          {reason && <p className="mt-0.5 text-[11px] text-muted-foreground">{reason}</p>}
         </div>
       </div>
     </>

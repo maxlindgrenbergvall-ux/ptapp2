@@ -11,7 +11,7 @@ const check = (cond: boolean, msg: string) => {
 }
 const ids = new Set((library as { id: string }[]).map((e) => e.id))
 
-check(SPLITS.map((s) => s.key).join() === "ppl,ppl6,upper_lower,four_split,bro_split,full_body,hyrox_prep,run_5k,run_10k,hybrid", "PPL, PPL×2, Upper/Lower, 4-split, Bro split, Full Body + v58: Hyrox, 5 km, 10 km, Hybrid")
+check(SPLITS.map((s) => s.key).join() === "ppl,ppl6,upper_lower,four_split,bro_split,full_body,hyrox_prep,hyrox_sc,run_5k,run_10k,hybrid", "PPL, PPL×2, Upper/Lower, 4-split, Bro split, Full Body + v58: Hyrox, 5 km, 10 km, Hybrid + v93: Hyrox styrka & kondition")
 const missing = SPLITS.flatMap((s) => s.days.flatMap((d) => d.exercises.map((e) => e.exerciseId))).filter((id) => !ids.has(id))
 check(missing.length === 0, `alla övningar finns i övningsbanken${missing.length ? `: ${missing.join(", ")}` : ""}`)
 check(SPLITS.every((s) => s.days.every((d) => d.exercises.every((e) => (e.trackingType ?? "strength") !== "strength" || parseRepRange(e.reps)))), "alla styrkeövningar har repintervall (driver progressionen)")

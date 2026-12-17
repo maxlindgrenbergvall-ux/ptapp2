@@ -394,8 +394,8 @@ export function ItemList({ items, onChange }: { items: MealItem[]; onChange: (it
                 aria-label={`Mängd ${item.name}`}
               />
               <UnitToggle item={item} onChange={(u) => update(idx, (it) => switchUnit(it, u))} />
-              <span className="w-12 text-xs text-muted-foreground tabular" aria-label="Uppskattad vikt">
-                {unit !== "g" ? `≈${item.grams} g` : ""}
+              <span className="w-12 text-xs text-muted-foreground tabular">
+                {unit !== "g" ? <><span className="sr-only">Uppskattad vikt </span>≈{item.grams} g</> : ""}
               </span>
               <span className="w-16 text-right text-muted-foreground tabular">{item.kcal} kcal</span>
               <button

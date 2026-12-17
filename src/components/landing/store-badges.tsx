@@ -22,8 +22,8 @@ import { cn } from "@/lib/utils"
 export type Store = "ios" | "android"
 
 const STORE: Record<Store, { name: string; top: string; bottom: string; label: string }> = {
-  ios: { name: "App Store", top: "Hämta i", bottom: "App Store", label: "Hämta Coavira i App Store" },
-  android: { name: "Google Play", top: "Ladda ned på", bottom: "Google Play", label: "Ladda ned Coavira på Google Play" },
+  ios: { name: "App Store", top: "Hämta i", bottom: "App Store", label: "Hämta i App Store" },
+  android: { name: "Google Play", top: "Ladda ned på", bottom: "Google Play", label: "Ladda ned på Google Play" },
 }
 
 const FOCUS = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
@@ -155,7 +155,10 @@ export function StoreBadge({ store, size = "md", className }: { store: Store; si
     <>
       {store === "ios" ? <AppleLogo className={size === "lg" ? "size-8" : "size-6"} /> : <PlayLogo className={size === "lg" ? "size-8" : "size-6"} />}
       <span className="flex flex-col items-start leading-none">
-        <span className={cn("font-medium text-white/80", size === "lg" ? "text-[11px]" : "text-[10px]", store === "android" && "tracking-wide uppercase")}>{info.top}</span>
+        <span className={cn("font-medium text-white/80", size === "lg" ? "text-[11px]" : "text-[10px]", store === "android" && "tracking-wide uppercase")}>
+          {/* Mellanslaget gör att texten läses som "Hämta i App Store" (inte "iApp") av skärmläsare och röststyrning. */}
+          {info.top}{" "}
+        </span>
         <span className={cn("font-semibold tracking-tight text-white", size === "lg" ? "mt-1 text-[22px]" : "mt-0.5 text-lg")}>{info.bottom}</span>
       </span>
     </>

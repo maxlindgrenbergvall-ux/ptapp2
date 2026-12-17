@@ -83,7 +83,8 @@ check((html.match(/property="og:image"/g) ?? []).length === 1, "bara en delnings
 const target = `${base.hostname === "localhost" ? "127.0.0.1" : base.hostname}:${base.port}`
 const browser = await chromium.launch({
   ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
-  args: [`--host-resolver-rules=MAP coavira.fit ${target}, MAP ptapp2.vercel.app ${target}`],
+  // --no-proxy-server: domänerna ska till den lokala servern även där en proxy är satt.
+  args: [`--host-resolver-rules=MAP coavira.fit ${target}, MAP ptapp2.vercel.app ${target}`, "--no-proxy-server"],
 })
 /** Ny flik som räknar anrop till Google (och svarar själv, utan nät). */
 async function open(url, opts = {}) {
@@ -92,6 +93,13 @@ async function open(url, opts = {}) {
   await ctx.route(/googletagmanager\.com|google-analytics\.com/, (route) => {
     ga.push(route.request().url())
     return route.fulfill({ status: 200, contentType: "text/javascript", body: "" })
+  })
+  // .app är HSTS-förladdat i Chromium: http://ptapp2.vercel.app blir https och når aldrig den lokala
+  // servern. Anropen skickas därför vidare hit med rätt Host-huvud (värdstyrningen testas ändå).
+  await ctx.route(/^https?:\/\/ptapp2\.vercel\.app\//, async (route) => {
+    const u = new URL(route.request().url())
+    const response = await route.fetch({ url: `${base.origin}${u.pathname}${u.search}`, headers: { ...route.request().headers(), host: u.host } })
+    await route.fulfill({ response })
   })
   const page = await ctx.newPage()
   const errors = []

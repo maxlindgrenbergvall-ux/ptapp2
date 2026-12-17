@@ -1,12 +1,13 @@
 "use client"
 
-import { CalendarCheck, ChevronRight, Search, Target } from "lucide-react"
+import { CalendarCheck, ChevronRight, Search } from "lucide-react"
 import Link from "next/link"
 import * as React from "react"
 
 import { SleepTracker, WaterTracker } from "@/components/client/trackers"
 import { NutritionRingCard } from "@/components/nutrition/nutrition-ring"
 import { ActivityCard } from "@/components/activity/activity-card"
+import { OnboardingCard } from "@/components/client/onboarding-card"
 import { TodayTraining } from "@/components/client/today-training"
 import { DayPlan, WeekStrip } from "@/components/client/day-planner"
 import { PersonAvatar } from "@/components/common"
@@ -45,23 +46,9 @@ export default function TodayPage() {
         </h1>
       </div>
 
-      {/* v30: intro-flödet inte gjort (eller överhoppat) – en vänlig påminnelse, ingen spärr. */}
-      {!data.goalProfiles.some((g) => g.clientId === client.id) && (
-        <Link
-          href="/klient/intro"
-          className="flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 transition-colors hover:bg-primary/10"
-          data-testid="goal-intro-banner"
-        >
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <Target className="size-5" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block font-semibold">Sätt upp dina mål</span>
-            <span className="block text-sm text-muted-foreground">Få ett personligt kalorimål och se din utveckling vecka för vecka.</span>
-          </span>
-          <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
-        </Link>
-      )}
+      {/* v96: "Kom igång" i tre steg (mål → upplägg → första passet) – ersätter målbannern (v30)
+          och försvinner av sig själv när allt är gjort. */}
+      <OnboardingCard />
 
       {/* v51: varje dag är klickbar – planera pass och kost i förväg. */}
       <WeekStrip today={today} selected={selected} onSelect={setSelected} workouts={workouts} foodDates={foodDates} />

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next"
 import { Geist, Geist_Mono } from "next/font/google"
 
 import { CookieBanner } from "@/components/cookie-banner"
+import { ErrorReporter } from "@/components/error-reporter"
 import { GoogleAnalytics } from "@/components/google-analytics"
 import { NativeBridge } from "@/components/native/native-bridge"
 import { ConfirmHost } from "@/components/ui/confirm"
@@ -62,6 +63,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ConfirmHost />
         <HtmlLang />
         <NativeBridge />
+        <ErrorReporter />
         {/* Bara på coavira.fit: cookie-rutan, och GA4 först när coavira_cookie_consent = "granted". */}
         <CookieBanner />
         <GoogleAnalytics />

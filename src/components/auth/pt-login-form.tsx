@@ -34,7 +34,7 @@ export function PtLoginForm() {
           <Link href="/bli-pt" className="font-medium text-foreground underline underline-offset-4" data-testid="pt-create-account-link">
             Skapa PT-konto
           </Link>
-          <span className="mx-2 text-muted-foreground/50">·</span>
+          <span aria-hidden className="mx-2 text-muted-foreground/50">·</span>
           <Link href={START_PATH} className="underline-offset-4 hover:underline">
             Klientinloggning
           </Link>

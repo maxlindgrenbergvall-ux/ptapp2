@@ -117,11 +117,12 @@ export function PtCalendar() {
             <h2 className="order-last w-full min-w-0 truncate text-lg font-semibold sm:order-none sm:w-auto sm:flex-1" aria-live="polite">
               {heading}
             </h2>
+            {/* Vyväljare utan egna paneler: aria-controls skulle peka på något som inte finns. */}
             <Tabs value={view} onValueChange={(v) => setView(v as CalendarView)} className="ml-auto sm:ml-0">
               <TabsList>
-                <TabsTrigger value="month">Månad</TabsTrigger>
-                <TabsTrigger value="week">Vecka</TabsTrigger>
-                <TabsTrigger value="day">Dag</TabsTrigger>
+                <TabsTrigger value="month" aria-controls={undefined}>Månad</TabsTrigger>
+                <TabsTrigger value="week" aria-controls={undefined}>Vecka</TabsTrigger>
+                <TabsTrigger value="day" aria-controls={undefined}>Dag</TabsTrigger>
               </TabsList>
             </Tabs>
           </div>

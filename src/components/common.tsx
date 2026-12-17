@@ -27,12 +27,14 @@ export function safeImageSrc(src: string | undefined | null): string | undefined
 }
 
 // Fast färg per person (samma namn ger alltid samma ton), dämpad så att initialerna syns i båda lägena.
+// Initialerna blandas med textfärgen (mörkare i ljust läge, ljusare i mörkt) så att de klarar
+// WCAG-kontrasten 4,5:1 mot den tonade bakgrunden (v96).
 const AVATAR_TONES = [
-  "bg-primary/15 text-primary",
-  "bg-chart-1/15 text-chart-1",
-  "bg-chart-2/15 text-chart-2",
-  "bg-chart-3/15 text-chart-3",
-  "bg-macro-fat/15 text-macro-fat",
+  "bg-primary/15 text-[color-mix(in_oklab,var(--color-primary)_55%,var(--color-foreground))]",
+  "bg-chart-1/15 text-[color-mix(in_oklab,var(--color-chart-1)_55%,var(--color-foreground))]",
+  "bg-chart-2/15 text-[color-mix(in_oklab,var(--color-chart-2)_55%,var(--color-foreground))]",
+  "bg-chart-3/15 text-[color-mix(in_oklab,var(--color-chart-3)_55%,var(--color-foreground))]",
+  "bg-macro-fat/15 text-[color-mix(in_oklab,var(--color-macro-fat)_55%,var(--color-foreground))]",
 ]
 function toneFor(name: string) {
   let h = 0
@@ -44,12 +46,14 @@ function toneFor(name: string) {
  * Profilbild med stabil reserv: visar initialer tills bilden laddats, och
  * permanent om bilden saknas, är ogiltig eller inte går att ladda.
  */
-export function PersonAvatar({ name, src, className }: { name: string; src?: string; className?: string }) {
+export function PersonAvatar({ name, src, className, decorative }: { name: string; src?: string; className?: string; decorative?: boolean }) {
   const image = safeImageSrc(src)
+  // decorative: bilden sitter i en länk/knapp som redan har ett namn (t.ex. "Profilinställningar").
+  const fallbackA11y = decorative ? { "aria-hidden": true as const } : { role: "img", "aria-label": name }
   return (
     <Avatar className={className}>
-      {image && <AvatarImage key={image} src={image} alt={`Profilbild för ${name}`} className="object-cover" />}
-      <AvatarFallback className={cn("font-semibold", toneFor(name))} aria-label={name}>
+      {image && <AvatarImage key={image} src={image} alt={decorative ? "" : `Profilbild för ${name}`} className="object-cover" />}
+      <AvatarFallback className={cn("font-semibold", toneFor(name))} {...fallbackA11y}>
         {initials(name)}
       </AvatarFallback>
     </Avatar>

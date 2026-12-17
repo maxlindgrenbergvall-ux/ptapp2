@@ -27,12 +27,14 @@ await p.fill("#password", "hemligt123")
 await p.click("button[type=submit]")
 await p.waitForURL(/\/klient$/)
 await p.waitForLoadState("networkidle")
-check(await p.locator("[data-testid=goal-intro-banner]").isVisible(), "utan mål visas kortet Sätt upp dina mål")
+// v96: målbannern är nu första steget i "Kom igång".
+const goalStep = p.locator("[data-testid=onboarding-card] [data-step=goals] a")
+check(await goalStep.isVisible(), "utan mål visas Kom igång med steget Sätt dina mål")
 const reads = (await getLog()).length
 void reads
 await fetch(`${mock}/__reset`)
 
-await p.click("[data-testid=goal-intro-banner]")
+await goalStep.click()
 await p.waitForURL(/\/klient\/intro$/)
 // v31: steg 1 (namn och profilbild) först – förifyllt.
 await p.waitForSelector("[data-testid=profile-step]")
@@ -58,10 +60,9 @@ check((await p.locator("[data-testid=goal-chart]").getAttribute("data-series")) 
 const kcal = Number((await p.locator("[data-testid=goal-kcal]").innerText()).replace(/\D/g, ""))
 // 10×64 + 6,25×167 − 5×29 − 161 = 1 377,75 × 1,375 = 1 894 → 1 890 kcal.
 check(Math.abs(kcal - 1890) <= 10, `kalorimål ${kcal} kcal (BMR 1 378 × 1,375)`)
-await p.click("[data-testid=intro-next]")
-// v34: sista steget – användaravtalet (obligatoriskt).
-await p.waitForSelector("[data-testid=agreement-step]")
-await p.click("[data-testid=accept-agreement]")
+// Sara har redan godkänt avtalet (mocken): då hoppas avtalssteget över och "Spara min plan"
+// är sista steget. (Avtalssteget för nya konton testas i v35-supabase.)
+check((await p.locator("[data-testid=intro-next]").innerText()).includes("Spara min plan"), "godkänt avtal: planen är sista steget")
 await p.click("[data-testid=intro-next]")
 await p.waitForURL(/\/klient$/)
 await p.waitForTimeout(800)

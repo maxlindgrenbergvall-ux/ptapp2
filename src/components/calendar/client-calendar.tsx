@@ -1,10 +1,12 @@
 "use client"
 
+import { PassLink } from "@/components/workouts/pass-link"
 import {
   ArrowRight,
   CalendarClock,
   CalendarDays,
   CalendarPlus,
+  CalendarRange,
   Check,
   CheckCircle2,
   ChevronLeft,
@@ -15,6 +17,7 @@ import {
   MapPin,
   MessageCircle,
   Play,
+  Timer,
   Video,
   XCircle,
 } from "lucide-react"
@@ -23,6 +26,7 @@ import * as React from "react"
 import { toast } from "sonner"
 
 import { CalendarSyncButton } from "@/components/calendar/calendar-sync-dialog"
+import { OwnWorkoutDialog } from "@/components/client/own-workout-dialog"
 import { DeviceCalendarToggle, useDeviceCalendarStatus, useDeviceEvents } from "@/components/calendar/device-calendar"
 import { busyOnDay, busyRange, type BusyEvent } from "@/lib/native/device-calendar"
 import { WorkoutHistoryDialog } from "@/components/workouts/workout-history-dialog"
@@ -56,6 +60,9 @@ import { SESSION_MODE_LABEL, type CalendarEvent, type ScheduledWorkout } from "@
 import { firstName } from "@/lib/names"
 import { sessionBalance } from "@/lib/services/balance"
 import { repsLabel } from "@/lib/exercises/draft"
+
+const HUB =
+  "flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-card px-2 text-xs font-medium shadow-card transition-[background-color,scale] active:scale-[0.97] hover:bg-muted/60"
 
 type Entry = { kind: "event"; at: Date; event: CalendarEvent } | { kind: "workout"; at: Date; workout: ScheduledWorkout }
 type View = "week" | "list"
@@ -125,6 +132,7 @@ export function ClientCalendar() {
     const key = localISODate(e.at)
     groups.set(key, [...(groups.get(key) ?? []), e])
   }
+  const activeSplit = data.activeSplits.find((sp) => sp.clientId === me.id)
   const bookHref = trainer ? `/klient/hitta/${trainer.id}` : "/klient/hitta"
 
   return (
@@ -141,12 +149,24 @@ export function ClientCalendar() {
         </div>
       </div>
 
+      {/* v96: träningens hem – upplägget, Hyrox-klockan och eget pass ett tryck bort härifrån. */}
+      <nav aria-label="Träning" className="grid grid-cols-3 gap-1.5" data-testid="training-hub">
+        <Link href="/klient/schema" className={HUB} data-testid="hub-plan">
+          <CalendarRange className="size-4 text-primary" aria-hidden />
+          <span className="truncate">{activeSplit ? activeSplit.short || "Upplägg" : "Upplägg"}</span>
+        </Link>
+        <Link href="/klient/hyrox" className={HUB} data-testid="hub-hyrox">
+          <Timer className="size-4 text-primary" aria-hidden />
+          <span className="truncate">Hyrox-tid</span>
+        </Link>
+        <OwnWorkoutDialog label="Eget pass" className={cn(HUB, "w-auto font-medium [&_svg]:text-primary")} />
+      </nav>
+
       {(needsAnswer.length > 0 || pending.length > 0) && (
         <div className="space-y-1.5">
           {needsAnswer.length > 0 && (
             <button
               type="button"
-              role="status"
               onClick={() => jumpTo(new Date(needsAnswer[0].start))}
               className="flex w-full items-center gap-2.5 rounded-xl border border-warning bg-warning/25 px-3 py-2.5 text-left text-sm transition-colors active:bg-warning/35"
             >
@@ -412,18 +432,18 @@ function WeekSlider({ selected, onSelect, entries, busy = [] }: { selected: Date
                     type="button"
                     onClick={() => onSelect(d)}
                     aria-pressed={isSel}
-                    aria-label={`${formatDayLong(d)}${isToday ? " (idag)" : ""}: ${list.length === 0 ? "inga pass" : `${list.length} pass`}`}
+                    // "Mån 14 december …": börjar med det som syns på knappen (WCAG 2.5.3, röststyrning).
+                    aria-label={`${formatDayLong(d).replace(/^\S+/, (w) => w.slice(0, 3))}${isToday ? " (idag)" : ""}: ${list.length === 0 ? "inga pass" : `${list.length} pass`}`}
                     data-date={localISODate(d)}
                     className={cn(
                       "flex w-full flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold tracking-wider uppercase transition-[background-color,box-shadow,transform] duration-200",
                       // v56: ett pass dras hit – dagen lyfts och får en ring.
                       over && "scale-105 ring-2 ring-primary ring-offset-2 ring-offset-background",
-                      isSel ? "bg-primary text-primary-foreground shadow-sm" : isToday ? "bg-primary/10 text-foreground" : "text-muted-foreground active:bg-muted",
-                      d < today && !isSel && "opacity-70"
+                      isSel ? "bg-primary text-primary-foreground shadow-sm" : isToday ? "bg-primary/10 text-foreground" : "text-muted-foreground active:bg-muted"
                     )}
                   >
-                    <span aria-hidden>{WEEKDAY_SHORT[(d.getDay() + 6) % 7].slice(0, 3)}</span>
-                    <span aria-hidden className={cn("text-base leading-tight font-bold tracking-normal normal-case tabular", !isSel && "text-foreground")}>
+                    <span aria-hidden>{WEEKDAY_SHORT[(d.getDay() + 6) % 7].slice(0, 3)} </span>
+                    <span aria-hidden className={cn("text-base leading-tight font-bold tracking-normal normal-case tabular", !isSel && "text-foreground", d < today && !isSel && "opacity-60")}>
                       {d.getDate()}
                     </span>
                     <span aria-hidden className="flex h-2.5 items-center gap-0.5">
@@ -774,9 +794,9 @@ function DraggablePlanned({ workout, draggable }: { workout: ScheduledWorkout; d
       <MoveWorkoutButton workout={workout} />
       {sameDay(parseISODate(workout.date), new Date()) && (
         <Button asChild size="sm">
-          <Link href={`/klient/pass/${workout.id}`}>
+          <PassLink id={workout.id}>
             <Play /> Starta
-          </Link>
+          </PassLink>
         </Button>
       )}
     </li>
@@ -836,7 +856,7 @@ function ProgramPreview({ workoutId, upcoming }: { workoutId: string; upcoming: 
         </>
       ) : (
         <Button asChild size="sm" variant={upcoming ? "outline" : "secondary"} className="w-full">
-          <Link href={`/klient/pass/${workout.id}`}>{upcoming ? "Förhandsgranska passet" : "Öppna passet"}</Link>
+          <PassLink id={workout.id}>{upcoming ? "Förhandsgranska passet" : "Öppna passet"}</PassLink>
         </Button>
       )}
     </div>

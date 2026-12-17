@@ -1,5 +1,6 @@
 "use client"
 
+import { openPass } from "@/lib/offline-pass"
 import { CalendarRange, Check, Dumbbell, Moon, Play, Timer } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -36,12 +37,12 @@ export function TodayTraining() {
     navigator.vibrate?.(10)
     const id = actions.startNextSplitWorkout()
     if (!id) return toast.error("Upplägget saknar övningar")
-    router.push(`/klient/pass/${id}`)
+    openPass(router, id)
   }
 
   const extras = (
     <div className="flex items-center gap-x-3 text-[13px]">
-      <Link href="/klient/schema" className="inline-flex h-8 items-center gap-1.5 font-medium whitespace-nowrap text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" data-testid="open-schedule" aria-label="Träningsupplägg">
+      <Link href="/klient/schema" className="inline-flex h-8 items-center gap-1.5 font-medium whitespace-nowrap text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" data-testid="open-schedule">
         <CalendarRange className="size-4" aria-hidden /> Upplägg
       </Link>
       <Link

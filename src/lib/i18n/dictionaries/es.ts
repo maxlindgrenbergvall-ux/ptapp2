@@ -225,8 +225,6 @@ const es: Dictionary = {
     start: "Posición inicial",
     move: "Movimiento",
     control: "Control / respiración",
-    show: "Ver videoguía de {name}",
-    hide: "Ocultar videoguía",
     animation: "Guía animada",
     video: "Videoguía",
     steps: {

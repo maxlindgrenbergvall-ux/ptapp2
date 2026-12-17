@@ -24,6 +24,8 @@ check(sec.blocks.length === 3 && sec.truncated && sec.blocks.every((b) => b.text
 
 // Patchnoteringar
 check(json(newVersionHeadings("+## Nytt i v83: Slack\n ## Nytt i v82: x\n-## Nytt i v1\n+text")) === json(["## Nytt i v83: Slack"]), "newVersionHeadings")
+// v96: historiken flyttad från README.md till CHANGELOG.md – bara den verkligt nya rubriken räknas.
+check(json(newVersionHeadings("+## Nytt i v96: Kvalitet\n+## Nytt i v95: x\n+## Nytt i v2\n-## Nytt i v95: x\n-## Nytt i v2")) === json(["## Nytt i v96: Kvalitet"]), "flyttade rubriker är inte nya")
 const readme = "# App\n\n## Nytt i v83: Slack\n\nBottar.\n- en\n\n## Nytt i v82: x\nGammalt"
 check(sectionOf(readme, "## Nytt i v83: Slack") === "Bottar.\n- en", "sectionOf", sectionOf(readme, "## Nytt i v83: Slack"))
 check(sectionOf(readme, "## Saknas") === null, "sectionOf saknas")

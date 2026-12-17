@@ -302,13 +302,14 @@ export function TimeGridView({
                         ghost?.item.id === i.id && "opacity-40"
                       )}
                       style={{ top, height, left: `calc(${(col / cols) * 100}% + 2px)`, width: `calc(${100 / cols}% - 4px)` }}
-                      aria-label={`${TONE_LABEL[i.tone]}: ${i.title}, ${formatTimeRange(i.start, i.end)}${i.movable ? `. ${MOVE_HINT}` : ""}`}
+                      // Den synliga texten först (titel, tid, undertitel – WCAG 2.5.3), sedan vad det är.
+                      aria-label={`${i.title}, ${formatTimeRange(i.start, i.end)}${height > 46 && i.subtitle ? `, ${i.subtitle}` : ""}. ${TONE_LABEL[i.tone]}${i.movable ? `. ${MOVE_HINT}` : ""}`}
                     >
                       {i.movable && (
                         <GripVertical aria-hidden className="absolute top-0.5 right-0.5 size-3 opacity-50 group-hover:opacity-100" />
                       )}
-                      <div className="truncate pr-3 font-semibold">{i.title}</div>
-                      {height > 30 && <div className="truncate tabular opacity-80">{formatTimeRange(i.start, i.end)}</div>}
+                      <div className="truncate pr-3 font-semibold">{i.title} </div>
+                      {height > 30 && <div className="truncate tabular opacity-80">{formatTimeRange(i.start, i.end)} </div>}
                       {height > 46 && i.subtitle && <div className="truncate opacity-80">{i.subtitle}</div>}
                     </button>
                   )

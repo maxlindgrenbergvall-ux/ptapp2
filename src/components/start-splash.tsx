@@ -12,7 +12,8 @@ import * as React from "react"
 import { BootSplash } from "@/components/boot-splash"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
 
-const MIN_MS = 600
+// v96: kortare minsta visningstid (förladdningen hinner ändå klart – den väntar på typsnitt och kod).
+const MIN_MS = 350
 const MAX_MS = 3000
 
 export function StartSplash() {

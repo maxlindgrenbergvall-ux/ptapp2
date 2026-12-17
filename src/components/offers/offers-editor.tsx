@@ -35,7 +35,7 @@ export function OffersEditor() {
 
   return (
     <div className="space-y-3">
-      {offers.length === 0 && <p className="text-sm text-muted-foreground">Inga erbjudanden än.</p>}
+      {offers.length === 0 && <p className="text-sm text-muted-foreground">Inga erbjudanden än. Ett erbjudande (t.ex. rabatt på första paketet) syns för klienter som visat intresse.</p>}
       <ul className="space-y-2">
         {offers.map((o) => {
           const expired = Boolean(o.validUntil && o.validUntil < today)

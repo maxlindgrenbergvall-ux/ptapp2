@@ -253,7 +253,7 @@ function RecipeCard({ recipe, onOpen, locked = false }: { recipe: Recipe; onOpen
 /** Tid och makron per portion som små piller med ikon. */
 function MacroPills({ recipe, portion }: { recipe: Recipe; portion: MacroTotals }) {
   const pills = [
-    { key: "kcal", icon: Flame, text: `${portion.kcal} kcal`, tone: "text-orange-600 dark:text-orange-400", label: `${portion.kcal} kalorier per portion` },
+    { key: "kcal", icon: Flame, text: `${portion.kcal} kcal`, tone: "text-orange-700 dark:text-orange-400", label: `${portion.kcal} kalorier per portion` },
     { key: "protein", icon: Drumstick, text: `${Math.round(portion.protein)}`, tone: "text-macro-protein", label: `${Math.round(portion.protein)} gram protein` },
     { key: "carbs", icon: Wheat, text: `${Math.round(portion.carbs)}`, tone: "text-macro-carbs", label: `${Math.round(portion.carbs)} gram kolhydrater` },
     { key: "fat", icon: Droplet, text: `${Math.round(portion.fat)}`, tone: "text-macro-fat", label: `${Math.round(portion.fat)} gram fett` },
