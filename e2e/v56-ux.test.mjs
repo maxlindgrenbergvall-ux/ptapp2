@@ -166,6 +166,15 @@ const heights = await tiles.evaluateAll((els) => els.map((e) => Math.round(e.get
 check(new Set(heights).size === 1, `brickorna har samma fasta höjd (${heights[0]}px)`)
 const dinner = p.locator("[data-testid=meal-tile][data-meal=dinner]")
 const dinnerBefore = Number((await dinner.locator("[data-testid=meal-tile-kcal]").innerText()).replace(/\D/g, "")) || 0
+// Sidan glider in när den laddas – mät utgångsläget först när brickorna står still.
+await p.waitForFunction(
+  () =>
+    new Promise((done) => {
+      const top = () => document.querySelector("[data-testid=meal-tiles]").getBoundingClientRect().top + window.scrollY
+      const a = top()
+      setTimeout(() => done(Math.abs(top() - a) < 0.5), 250)
+    })
+)
 const tilesTop = await p.locator("[data-testid=meal-tiles]").evaluate((el) => el.getBoundingClientRect().top + window.scrollY)
 await dinner.locator("[data-testid=meal-tile-add]").click()
 await p.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Sök livsmedel eller märkesvara")

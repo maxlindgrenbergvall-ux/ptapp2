@@ -25,6 +25,8 @@ for (const width of [320, 390]) {
   p.on("pageerror", (e) => errors.push(`${p.url()} pageerror: ${e.message}`))
   await p.goto(base + "/klient/recept")
   await p.waitForSelector("[data-testid=recipe-card]")
+  // Mät med det riktiga typsnittet – reservtypsnittet (t.ex. DejaVu i CI) är bredare och bryter raderna.
+  await p.evaluate(() => document.fonts.ready.then(() => undefined))
   const vh = 844
   const heights = await p.locator("[data-testid=recipe-card]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))
   const maxH = Math.max(...heights)
