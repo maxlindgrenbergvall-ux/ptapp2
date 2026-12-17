@@ -32,7 +32,17 @@ for (const width of [320, 390]) {
   const maxH = Math.max(...heights)
   const median = heights.sort((a, b) => a - b)[Math.floor(heights.length / 2)]
   // Smalaste mobilen (320 px) får bryta pillren på två rader.
-  check(maxH <= (width < 360 ? 110 : 100) && median <= (width < 360 ? 106 : 92), `${width}px: korten är kompakta (typiskt ${Math.round(median)} px, högst ${Math.round(maxH)} px)`)
+  const compact = maxH <= (width < 360 ? 110 : 100) && median <= (width < 360 ? 106 : 92)
+  // Vid fel: skriv ut vad i kortet som växte (titel, piller, miniatyr), för felsökning i CI.
+  const detail = compact
+    ? ""
+    : await p.locator("[data-testid=recipe-card]").first().evaluate((e) => {
+        const h = (sel) => Math.round(e.querySelector(sel)?.getBoundingClientRect().height ?? -1)
+        const pills = [...e.querySelectorAll("[data-testid=macro-pills] > span")].map((s) => `${Math.round(s.getBoundingClientRect().width)}x${Math.round(s.getBoundingClientRect().height)}@${Math.round(s.getBoundingClientRect().top)}`)
+        const cs = getComputedStyle(e.querySelector(".line-clamp-2"))
+        return ` [titel ${h(".line-clamp-2")} px, piller ${h("[data-testid=macro-pills]")} px (${pills.join(" ")}), bild ${h("img, [role=img], svg")} px, knapp ${h("button")} px, font ${cs.fontFamily} ${cs.fontSize}/${cs.lineHeight}, ${navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0]}]`
+      })
+  check(compact, `${width}px: korten är kompakta (typiskt ${Math.round(median)} px, högst ${Math.round(maxH)} px)${detail}`)
   // Rulla så att listan börjar under filterraden och räkna kort på en skärm.
   await p.evaluate(() => window.scrollTo(0, document.querySelector("[aria-label=Recept]").getBoundingClientRect().top + window.scrollY - 150))
   await p.waitForTimeout(200)
