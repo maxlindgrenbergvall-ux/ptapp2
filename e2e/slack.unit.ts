@@ -122,6 +122,10 @@ const pipeline: PipelineSummary = {
   new_leads: 4,
   moves: [
     { from: "new", to: "qualified", count: 3 },
+    { from: "qualified", to: "emailed", count: 9 },
+    { from: "emailed", to: "meeting", count: 2 },
+    { from: "new", to: "not_relevant", count: 4 },
+    { from: "replied", to: "not_relevant", count: 1 },
     { from: "meeting", to: "customer", count: 1 },
   ],
   won: 1,
@@ -132,7 +136,7 @@ const pipeline: PipelineSummary = {
   no_shows: 1,
   dms_sent: 20,
   replies: 5,
-  by_status: { new: 30, qualified: 4, customer: 2 },
+  by_status: { new: 30, qualified: 4, emailed: 12, meeting: 3, customer: 2 },
 }
 const sunday = sundayReport({
   date: "2026-12-06",
@@ -157,7 +161,9 @@ const friday = fridayReport({ date: "2026-12-04", now: new Date("2026-12-04T19:0
 const fj = json(friday)
 check(friday.text.startsWith("📊 Veckoanalys v. 49: 3 genomförda möten, 4 nya leads"), "veckoanalys: text", friday.text)
 check(fj.includes("*Simon:* 2") && fj.includes("*Max:* 1") && fj.includes("*Övriga:* 1") && fj.includes("1 CRM-samtal uteblev"), "veckoanalys: per person", fj)
-check(fj.includes("Ny lead → Kvalificerad: *3*") && fj.includes("Vunna (kund): *1*") && fj.includes("Förlorade (ej aktuell): *2*") && fj.includes("Förflyttningar mellan steg (4)"), "veckoanalys: pipelinen", fj)
+check(fj.includes("Vunna (kund): *1*") && fj.includes("Förlorade (ej aktuell): *2*") && fj.includes("Förflyttningar mellan steg (4)") && fj.includes("Kontaktad → Samtal bokat: *2*") && fj.includes("Samtal bokat → Onboarding / kund: *1*"), "veckoanalys: pipelinen", fj)
+check(!fj.includes("→ Kvalificerad") && !fj.includes("→ Kontaktad") && !fj.includes("Ny lead → Ej aktuell") && !fj.includes("DM"), "v97: kontaktsteget räknas inte", fj)
+check(fj.includes("Just nu: Samtal bokat 3 · Onboarding / kund 2"), "v97: Just nu visar bara steg efter kontakt", fj)
 check(json(fridayReport({ date: "2026-12-04", now, week: [], pipeline: null, people })).includes("kunde inte läsas"), "veckoanalys: utan pipeline")
 
 const pv = { p: "simon", s: "day" as const, d: "2026-12-04" }
@@ -211,6 +217,11 @@ const ev = eventToMeeting(
 check(json(ev.owners) === json(["max@coavira.fit"]), "kalendermöte: ägare = kalendern")
 check(ev.title === "Säljmöte" && ev.meetUrl === "https://meet.google.com/x" && ev.attendees === 2 && ev.organizer === "max", "eventToMeeting", ev)
 check(eventToMeeting({ id: "c", status: "cancelled", start: { dateTime: "2026-12-04T10:00:00Z" } }, null) === null, "inställt möte hoppas över")
+check(eventToMeeting({ id: "b1", summary: "Blockad tid", start: { dateTime: "2026-12-04T10:00:00Z" } }, null) === null, "v97: eget kalenderblock är inget möte")
+check(eventToMeeting({ id: "b2", summary: "Gym", start: { dateTime: "2026-12-04T10:00:00Z" }, attendees: [{ self: true }, { email: "rum@resource.calendar.google.com", resource: true }] }, null) === null, "v97: block med bara rum är inget möte")
+check(eventToMeeting({ id: "b3", eventType: "focusTime", start: { dateTime: "2026-12-04T10:00:00Z" }, attendees: [{ self: true }, { email: "a@b.se" }] }, null) === null, "v97: fokustid är inget möte")
+check(eventToMeeting({ id: "b4", transparency: "transparent", start: { dateTime: "2026-12-04T10:00:00Z" }, attendees: [{ email: "a@b.se" }] }, null) === null, "v97: ledig-händelse är inget möte")
+check(eventToMeeting({ id: "b5", summary: "Samtal", start: { dateTime: "2026-12-04T10:00:00Z" }, hangoutLink: "https://meet.google.com/y" }, null) !== null, "v97: med möteslänk räknas det som möte")
 check(eventToMeeting({ id: "d", attendees: [{ self: true, responseStatus: "declined" }], start: { dateTime: "2026-12-04T10:00:00Z" } }, null) === null, "nekat möte hoppas över")
 const allDay = eventToMeeting({ id: "a", start: { date: "2026-12-04" } }, null)!
 check(allDay.allDay === true && allDay.start === "2026-12-04T12:00:00Z" && allDay.title === "(Utan titel)", "heldagsmöte")
@@ -303,12 +314,12 @@ check(safeEqual("abc", "abc") && !safeEqual("abc", "abd") && !safeEqual("abc", "
   const ev = (attendees: { email?: string; self?: boolean; resource?: boolean }[]) => eventToMeeting({ id: "x", iCalUID: "uid-x", summary: "M", start: { dateTime: T }, attendees }, "max", "max@coavira.fit", ["coavira.fit"])
   check(ev([{ email: "max@coavira.fit", self: true }, { email: "kund@gym.se" }])?.external === true, "extern gäst → externt möte")
   check(ev([{ email: "max@coavira.fit", self: true }, { email: "simon@coavira.fit" }, { email: "rum@resource.calendar.google.com", resource: true }])?.external === false, "bara vi själva → internt")
-  check(ev([])?.uid === "uid-x", "iCalUID följer med")
+  check(ev([{ email: "kund@gym.se" }])?.uid === "uid-x", "iCalUID följer med")
   const d = bookingDiagnosis([ext, internal, old, past, leadOnly], [crm], now, 3 * H)
   check(d.upcoming === 4 && d.recent === 3 && d.external === 1 && d.crm === 1, "diagnos: kommande, nyligen inlagda, externa, i CRM:et", d)
   check(JSON.stringify(bookingMessage({ meeting: ext, lead: null, who: [], crmBase: null, test: true })).includes("🧪 Testutskick"), "testutskicket är märkt")
   check(crmBookingKey(crm) === `crm_booked:${crm.leadId}:${Math.floor(Date.parse(crm.start) / 1000)}` && calendarBookingKey({ id: "e1", uid: "u@g" }) === "gcal_booked:u@g" && calendarBookingKey({ id: "e1" }) === "gcal_booked:e1", "nycklar för bokningsnotisen")
-  check(eventToMeeting({ id: "y", summary: "M", start: { dateTime: T }, created: "2026-11-01T08:00:00Z", updated: "2026-12-08T09:58:00Z" }, "max")?.updated === "2026-12-08T09:58:00Z", "v93: ändringstiden följer med från kalendern")
+  check(eventToMeeting({ id: "y", summary: "M", start: { dateTime: T }, attendees: [{ email: "kund@gym.se" }], created: "2026-11-01T08:00:00Z", updated: "2026-12-08T09:58:00Z" }, "max")?.updated === "2026-12-08T09:58:00Z", "v93: ändringstiden följer med från kalendern")
 }
 
 console.log(failed ? `\n${failed} fel` : "\nAlla Slack-tester ok")

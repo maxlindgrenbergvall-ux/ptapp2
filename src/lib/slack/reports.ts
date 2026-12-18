@@ -171,6 +171,17 @@ export function sundayReport(o: {
 // ------------------------------------------------------------ fredag ---
 const statusName = (s: Status | null) => (s ? (STATUS_LABEL[s] ?? s) : "–")
 
+/**
+ * v97: kontaktsteget räknas inte. Bara förflyttningar efter kontakt visas – till Svarat, Samtal bokat,
+ * Kund, eller till Ej aktuell för en lead som redan var kontaktad.
+ */
+const AFTER_CONTACT: Status[] = ["replied", "meeting", "customer"]
+export function pipelineMoves(moves: PipelineSummary["moves"]): PipelineSummary["moves"] {
+  return moves.filter(
+    (m) => m.from !== m.to && (AFTER_CONTACT.includes(m.to) || (m.to === "not_relevant" && m.from !== null && (m.from === "emailed" || AFTER_CONTACT.includes(m.from))))
+  )
+}
+
 export function fridayReport(o: { date: string; now: Date; week: Meeting[]; pipeline: PipelineSummary | null; people: Person[] }): SlackMessage {
   const held = countable(o.week).filter((m) => Date.parse(m.start) < o.now.getTime() && !m.noShow)
   const noShows = countable(o.week).filter((m) => m.noShow).length
@@ -186,19 +197,19 @@ export function fridayReport(o: { date: string; now: Date; week: Meeting[]; pipe
       `• Vunna (kund): *${p.won}*${p.converted ? `  _(${p.converted} har skapat PT-konto)_` : ""}`,
       `• Förlorade (ej aktuell): *${p.lost}*`,
       `• Samtal: *${p.calls_booked}* bokade · *${p.calls_held}* genomförda · *${p.no_shows}* uteblev`,
-      `• Utskick: *${p.dms_sent}* DM · *${p.replies}* svar`,
+      `• Svar från leads: *${p.replies}*`,
     ]
     pipelineBlocks.push(section(`*📈 Pipelinen – senaste 7 dagarna*\n${facts.join("\n")}`))
-    const moves = p.moves.filter((m) => m.from !== m.to).slice(0, 12)
+    const moves = pipelineMoves(p.moves).slice(0, 12)
     pipelineBlocks.push(
       section(
         moves.length
           ? `*Förflyttningar mellan steg (${moves.reduce((s, m) => s + m.count, 0)})*\n${moves.map((m) => `• ${esc(statusName(m.from))} → ${esc(statusName(m.to))}: *${m.count}*`).join("\n")}`
-          : "*Förflyttningar mellan steg*\nInga leads har bytt steg den här veckan."
+          : "*Förflyttningar mellan steg*\nIngen lead har gått vidare efter kontakt den här veckan."
       )
     )
     const now = Object.entries(p.by_status)
-      .filter(([, n]) => n)
+      .filter(([s, n]) => n && AFTER_CONTACT.includes(s as Status))
       .map(([s, n]) => `${statusName(s as Status)} ${n}`)
     if (now.length) pipelineBlocks.push(context([`Just nu: ${esc(now.join(" · "))}`]) as SlackBlock)
   } else {

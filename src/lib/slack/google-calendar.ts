@@ -91,6 +91,10 @@ type GEvent = {
   id: string
   iCalUID?: string
   status?: string
+  /** "default" | "focusTime" | "outOfOffice" | "workingLocation" | "fromGmail" | "birthday" … */
+  eventType?: string
+  /** "transparent" = visas som ledig, dvs. ingen riktig bokning. */
+  transparency?: string
   summary?: string
   created?: string
   updated?: string
@@ -107,6 +111,20 @@ type GEvent = {
 
 const domainOf = (email: string) => email.split("@")[1]?.toLowerCase() ?? ""
 
+const BLOCK_TYPES = new Set(["focusTime", "outOfOffice", "workingLocation", "birthday"])
+
+/**
+ * v97: ett kalenderblock (egen blockad tid, fokustid, frånvaro, "ledig"-händelser) är inget möte.
+ * Ett möte har minst en annan deltagare än en själv (rum räknas inte) eller en möteslänk.
+ */
+export function isCalendarBlock(e: Pick<GEvent, "eventType" | "transparency" | "attendees" | "hangoutLink" | "conferenceData">): boolean {
+  if (e.eventType && BLOCK_TYPES.has(e.eventType)) return true
+  if (e.transparency === "transparent") return true
+  const guests = (e.attendees ?? []).filter((a) => !a.self && !a.resource && !a.email?.endsWith(".calendar.google.com"))
+  const link = Boolean(e.hangoutLink || e.conferenceData?.entryPoints?.some((p) => p.uri))
+  return !guests.length && !link
+}
+
 /**
  * Google-händelse → möte. Inställda och sådana man tackat nej till hoppas över.
  * `internalDomains`: de egna kalendrarnas domäner – en gäst utanför dem gör mötet externt.
@@ -115,6 +133,8 @@ export function eventToMeeting(e: GEvent, calendar: string | null, calendarOwner
   if (e.status === "cancelled") return null
   if (e.attendees?.some((a) => a.self && a.responseStatus === "declined")) return null
   const allDay = Boolean(e.start?.date && !e.start?.dateTime)
+  // Heldagshändelser (ledighet m.m.) listas som förut men räknas aldrig som möten.
+  if (!allDay && isCalendarBlock(e)) return null
   const start = e.start?.dateTime ?? (e.start?.date ? `${e.start.date}T12:00:00Z` : null)
   if (!start) return null
   const who = e.organizer?.displayName ?? e.creator?.displayName ?? (e.organizer?.email ?? e.creator?.email)?.split("@")[0] ?? null
