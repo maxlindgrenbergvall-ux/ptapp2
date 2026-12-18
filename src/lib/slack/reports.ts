@@ -277,6 +277,12 @@ const FIX_RE = /^(fix|hotfix|bugfix)\b|^\w+\(fix\)|\b(fixa[rt]?|fixade|rättar|r
 const link = (url: string | null | undefined, text: string) => (url && /^https:\/\/[^\s|<>]+$/.test(url) ? `<${url}|${text}>` : text)
 const bullets = (xs: string[], max: number) => xs.slice(0, max).join("\n") + (xs.length > max ? `\n_…och ${xs.length - max} till_` : "")
 
+/** v98: "v96: kvalitet och användarvänlighet – CI …" → "Kvalitet och användarvänlighet – CI …" (utan versionsnummer). */
+export function releaseSummary(title: string): string {
+  const t = title.replace(/^v?\d+[a-z]?\s*:\s*/i, "").trim()
+  return t.charAt(0).toUpperCase() + t.slice(1)
+}
+
 /** Alla oskickade händelser → ett "Patch Notes"-meddelande. null = inget att skicka. */
 export function patchNotes(events: DevlogEvent[], now: Date): SlackMessage | null {
   if (!events.length) return null
@@ -309,17 +315,14 @@ export function patchNotes(events: DevlogEvent[], now: Date): SlackMessage | nul
     { type: "header", text: { type: "plain_text", text: `📝 Patch Notes – ${now.toLocaleDateString("sv-SE", { timeZone: TZ, day: "numeric", month: "long" })}`, emoji: true } },
     context([`${plural(events.length, "händelse", "händelser")} sedan ${dayShort(stockholmParts(new Date(sorted[0].at)).date)}`]) as SlackBlock,
   ]
+  // v98: en samlad, kort lista – en rad per version (rubriken, utan versionsnummer), nyast först.
+  const news = [...new Set([...releases].reverse().map((r) => releaseSummary(r.title)).filter(Boolean))].map((t) => `• ${esc(t)}`)
+  if (news.length) blocks.push(section(`🚀 *Nytt sedan sist*\n${bullets(news, 12)}`.slice(0, 2900)))
+  else if (changes.length) blocks.push(section(`🛠️ *Ändringar*\n${bullets(changes, 8)}`.slice(0, 2900)))
+  if (fixes.length) blocks.push(section(`🐛 *Fixar*\n${bullets(fixes, 5)}`.slice(0, 2900)))
   if (releases.length) {
-    blocks.push(section(`🚀 *${releases.length === 1 ? "Ny version" : "Nya versioner"}*`))
-    for (const r of releases.slice(0, 5)) {
-      const body = (r.body ?? "").trim()
-      const short = body.length > 1400 ? `${body.slice(0, 1400).replace(/\n[^\n]*$/, "")}\n_…förkortat_` : body
-      blocks.push(section(`*${link(r.url, esc(r.title))}*${short ? `\n${short}` : ""}`.slice(0, 2900)))
-    }
-    if (releases.length > 5) blocks.push(context([`…och ${releases.length - 5} versioner till`]) as SlackBlock)
+    blocks.push(context([link(releases[releases.length - 1].url, "Läs allt i versionshistoriken")]) as SlackBlock)
   }
-  if (fixes.length) blocks.push(section(`🐛 *Fixar*\n${bullets(fixes, 15)}`.slice(0, 2900)))
-  if (changes.length) blocks.push(section(`🛠️ *Ändringar*\n${bullets(changes, 20)}`.slice(0, 2900)))
   if (security.length) {
     const failed = security.filter((s) => s.status === "fail").length
     const last = security[security.length - 1]
@@ -336,9 +339,9 @@ export function patchNotes(events: DevlogEvent[], now: Date): SlackMessage | nul
   }
   if (blocks.length === 2) blocks.push(section("Inga ändringar att rapportera."))
   const summary = [
-    releases.length ? plural(releases.length, "version", "versioner") : null,
+    news.length ? plural(news.length, "nyhet", "nyheter") : null,
     fixes.length ? plural(fixes.length, "fix", "fixar") : null,
-    changes.length ? plural(changes.length, "ändring", "ändringar") : null,
+    !news.length && changes.length ? plural(changes.length, "ändring", "ändringar") : null,
     security.length ? plural(security.length, "säkerhetskontroll", "säkerhetskontroller") : null,
   ].filter(Boolean)
   return { text: `📝 Patch Notes: ${summary.join(", ") || plural(events.length, "händelse", "händelser")}`, blocks: blocks.slice(0, 48) }

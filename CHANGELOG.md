@@ -5,6 +5,15 @@ Vad som är nytt i varje version, nyast först. Hur appen sätts upp och fungera
 > Dev Helper-boten (Slack) läser den här filen: en ny rubrik `## Nytt i vNN: …` blir nästa versionsnotis
 > (se `scripts/devhelper/patch-notes.mjs`).
 
+## Nytt i v98: Slack-boten – kortare Patch Notes, inga kalenderblock eller kontaktsteg
+
+- **Patch Notes** visar en samlad lista med en rad per version (utan versionsnummer) och en länk till hela historiken,
+  i stället för en lång sektion per version. Commit-listan visas bara när det inte finns någon versionstext.
+- **Kalenderblock** (egen blockad tid utan deltagare eller möteslänk, fokustid, frånvaro, "ledig"-händelser) räknas inte
+  som möten i morgonrapporten, veckoöversikten, veckoanalysen eller personlistorna.
+- **Veckoanalysen** visar bara förflyttningar efter kontakt (till Svarat, Samtal bokat, Kund, eller Ej aktuell för en
+  redan kontaktad lead). Kontaktsteget och DM-antalet räknas inte.
+
 ## Nytt i v96: kvalitet och användarvänlighet – CI, felövervakning, "Kom igång", offlinepass, tillgänglighet och snabbare start
 
 ### För användarna

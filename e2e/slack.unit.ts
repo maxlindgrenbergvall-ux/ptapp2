@@ -12,6 +12,7 @@ import {
   morningReport,
   parseButtonValue,
   patchNotes,
+  releaseSummary,
   patchNotesPreview,
   personButtons,
   personMeetings,
@@ -179,7 +180,7 @@ const ev0 = (e: Partial<DevlogEvent>): DevlogEvent => ({ type: "changes", title:
 check(patchNotes([], fri0745) === null, "inga händelser → inget meddelande")
 const notes = patchNotes(
   [
-    ev0({ type: "release", title: "v85: Rapporter", body: "*Bättre* bottar", url: "https://github.com/o/r/blob/abc/README.md", items: [{ text: "v85: rapporter", url: "https://github.com/o/r/commit/1" }, { text: "fix: knappar <b>", url: "https://github.com/o/r/commit/2" }], at: "2026-12-02T10:00:00Z" }),
+    ev0({ type: "release", title: "v85: Rapporter", body: "*För användarna*\n• *Bättre bottar:* kortare rapporter\n    ◦ detalj som inte ska synas\n• Snabbare start – mindre väntan", url: "https://github.com/o/r/blob/abc/README.md", items: [{ text: "v85: rapporter", url: "https://github.com/o/r/commit/1" }, { text: "fix: knappar <b>", url: "https://github.com/o/r/commit/2" }], at: "2026-12-02T10:00:00Z" }),
     ev0({ items: [{ text: "Snabbare listor", url: "https://github.com/o/r/commit/3" }, { text: "fix: knappar <b>", url: "https://github.com/o/r/commit/2" }] }),
     ev0({ type: "security", title: "grön", status: "pass", at: "2026-12-03T03:17:00Z" }),
     ev0({ type: "security", title: "röd", status: "fail", url: "https://github.com/o/r/actions/runs/9", checks: [{ name: "npm audit", status: "fail", detail: "1 high" }, { name: "RLS", status: "pass" }], at: "2026-12-04T03:17:00Z" }),
@@ -187,14 +188,16 @@ const notes = patchNotes(
   fri0745
 )!
 const nj = json(notes)
-check(notes.text === "📝 Patch Notes: 1 version, 1 fix, 1 ändring, 2 säkerhetskontroller", "Patch Notes: sammanfattning", notes.text)
-check(nj.includes("4 händelser sedan tis 1 dec") && nj.includes("v85: Rapporter") && nj.includes("*Bättre* bottar"), "Patch Notes: version", nj)
+check(notes.text === "📝 Patch Notes: 1 nyhet, 1 fix, 2 säkerhetskontroller", "Patch Notes: sammanfattning", notes.text)
+check(nj.includes("4 händelser sedan tis 1 dec") && nj.includes("🚀 *Nytt sedan sist*\\n• Rapporter") && !nj.includes("Bättre bottar"), "v98: Patch Notes – en rad per version", nj)
+check(nj.includes("<https://github.com/o/r/blob/abc/README.md|Läs allt i versionshistoriken>") && !nj.includes("Ny version") && !nj.includes("v85"), "v98: en länk i stället för en sektion per version", nj)
+check(releaseSummary("v96: kvalitet – CI, \"Kom igång\"") === "Kvalitet – CI, \"Kom igång\"" && releaseSummary("Rapporter") === "Rapporter", "v98: releaseSummary")
 check(nj.includes("🐛 *Fixar*") && nj.includes("fix: knappar &lt;b&gt;") && nj.split("fix: knappar").length === 2, "Patch Notes: fixar en gång, escapade")
-check(nj.includes("Snabbare listor") && !nj.includes("• <https://github.com/o/r/commit/1|v85: rapporter>"), "Patch Notes: ändringar (versionens egna commits listas inte)")
+check(!nj.includes("Snabbare listor") && !nj.includes("v85: rapporter>"), "v98: commits listas inte när det finns en versionstext")
 check(nj.includes("2 körningar · 1 ✅ · 1 🚨") && nj.includes("🚨 *röd*") && nj.includes("*npm audit* – 1 high") && !nj.includes("*RLS*"), "Patch Notes: säkerhet", nj)
 check(notes.blocks.length <= 50 && notes.blocks.every((b) => !b.text || json(b.text).length < 3100), "Patch Notes: inom Slacks gränser")
 const many = patchNotes(Array.from({ length: 120 }, (_, i) => ev0({ items: [{ text: `ändring ${i}` }] })), fri0745)!
-check(many.blocks.length <= 50 && json(many).includes("…och 100 till"), "Patch Notes: många händelser kortas")
+check(many.blocks.length <= 50 && json(many).includes("…och 112 till"), "Patch Notes: många händelser kortas")
 const preview = patchNotesPreview(notes, 4)
 check(json(preview).includes('"action_id":"patchnotes_send"') && json(preview).includes("bara du ser den"), "förhandsvisning med knapp")
 check(json(patchNotesPreview(null, 0)).includes("Inga nya händelser"), "förhandsvisning: tomt")
