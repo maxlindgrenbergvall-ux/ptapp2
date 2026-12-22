@@ -1,6 +1,6 @@
 // Enhetstest för Framstegs-korten (v40): Viktnedgång / Tappat fett och Ökad muskelmassa.
 //   npx tsx --tsconfig tsconfig.json e2e/progress-summary.unit.ts
-import { addDays } from "@/lib/date"
+import { addDays, formatSlot, toISODate } from "@/lib/date"
 import { adaptiveProjection } from "@/lib/goals/adaptive"
 import { progressSummary } from "@/lib/goals/progress-summary"
 import type { GoalProfile, ScheduledWorkout } from "@/types/domain"
@@ -59,9 +59,18 @@ check(/pass\/vecka|enligt planen/.test(c.muscle.detail), `muskelkortet anger tr�
 
 // ---- utan mål: bara vägningarna ---
 const none = progressSummary(undefined, [{ date: "2026-10-01", kg: 80 }, { date: "2026-11-01", kg: 78.6 }], null)
-check(none.fat.value === "−1,4 kg" && none.fat.trend === "good" && none.muscle.value === "–", `utan mål: ${none.fat.value}, muskel –`)
+check(none.fat.title === "Viktförändring" && none.fat.value === "−1,4 kg" && none.fat.trend === "neutral" && none.muscle.value === "–", `utan mål: ${none.fat.value}, muskel –`)
 const empty = progressSummary(undefined, [], null)
 check(empty.fat.value === "–" && /Logga din vikt/.test(empty.fat.detail), "utan vägningar: uppmaning att logga")
+
+// ---- v99: "idag" / "imorgon" i tidsangivelser ---
+{
+  const at = (d: number, h: number) => new Date(2026, 11, 22 + d, h, 0).toISOString()
+  const today = toISODate(new Date(2026, 11, 22))
+  check(formatSlot(at(0, 16), today) === "idag 16:00", `formatSlot idag: ${formatSlot(at(0, 16), today)}`)
+  check(formatSlot(at(1, 7), today) === "imorgon 07:00", `formatSlot imorgon: ${formatSlot(at(1, 7), today)}`)
+  check(/^tors 24 dec\.? 07:00$/.test(formatSlot(at(2, 7), today)), `formatSlot senare: ${formatSlot(at(2, 7), today)}`)
+}
 
 console.log(failed ? `\n${failed} fel` : "\nFRAMSTEGSKORTEN GODKÄNDA")
 process.exit(failed ? 1 : 0)

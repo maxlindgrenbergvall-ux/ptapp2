@@ -5,6 +5,17 @@ Vad som är nytt i varje version, nyast först. Hur appen sätts upp och fungera
 > Dev Helper-boten (Slack) läser den här filen: en ny rubrik `## Nytt i vNN: …` blir nästa versionsnotis
 > (se `scripts/devhelper/patch-notes.mjs`).
 
+## Nytt i v99: tydligare framsteg, "idag" och "imorgon" i tider och inga återvändsgränder
+
+- **Framsteg:** utan valt mål heter viktkortet *Viktförändring* och visas neutralt, med en våg som ikon.
+  Förut stod det "Viktnedgång +2,2 kg" i varningsfärg när vikten hade ökat.
+- **Tider:** "Nästa lediga tid" i Hitta PT och "Nästa pass" på hemskärmen visar *idag 16:00* och *imorgon 07:00*
+  i stället för veckodag och datum när det stämmer.
+- **Inga återvändsgränder:** adresser utan sida (`/klient/pass`, `/klient/framsteg/ovning`, `/pt/klienter`,
+  `/pt/klienter/<id>/pass`) skickar vidare till närmaste sida i stället för "Sidan finns inte".
+- **PT-översikten:** väntande förfrågningar ligger överst i högerspalten, följt av *Behöver uppmärksamhet*. Koder och
+  senaste köp ligger under. Klientlistans kort sträcks inte längre ut med ett stort tomt fält.
+
 ## Nytt i v98: Slack-boten – kortare Patch Notes, inga kalenderblock eller kontaktsteg
 
 - **Patch Notes** visar en samlad lista med en rad per version (utan versionsnummer) och en länk till hela historiken,

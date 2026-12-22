@@ -136,7 +136,7 @@ export default function PtOverviewPage() {
       <UpcomingDialog open={kpi === "sessions"} onOpenChange={(o) => !o && setKpi(null)} clients={clients} />
       <AdherenceDialog open={kpi === "adherence"} onOpenChange={(o) => !o && setKpi(null)} clients={activeClients} />
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
+      <div className="grid items-start gap-6 xl:grid-cols-[1fr_340px]">
         <Card className="min-w-0 scroll-mt-20" id="klienter">
           <CardHeader className="gap-4">
             <div>
@@ -239,8 +239,18 @@ export default function PtOverviewPage() {
           </CardContent>
         </Card>
 
+        {/* v99: det PT:n ska agera på först – förfrågningar, sedan uppmärksamhet; koder och köp under. */}
         <div className="space-y-6">
-          <PtInvitesCard />
+          <Card>
+            <CardContent className="space-y-3">
+              <RequestsPanel compact />
+              <Button asChild variant="outline" size="sm" className="w-full">
+                <Link href="/pt/kalender">
+                  <CalendarDays /> Öppna kalendern
+                </Link>
+              </Button>
+            </CardContent>
+          </Card>
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -262,18 +272,9 @@ export default function PtOverviewPage() {
             </CardContent>
           </Card>
 
-          <RecentPurchases />
+          <PtInvitesCard />
 
-          <Card>
-            <CardContent className="space-y-3">
-              <RequestsPanel compact />
-              <Button asChild variant="outline" size="sm" className="w-full">
-                <Link href="/pt/kalender">
-                  <CalendarDays /> Öppna kalendern
-                </Link>
-              </Button>
-            </CardContent>
-          </Card>
+          <RecentPurchases />
         </div>
       </div>
     </div>

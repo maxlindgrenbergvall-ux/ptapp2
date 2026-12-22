@@ -37,7 +37,14 @@ const slotFmt = new Intl.DateTimeFormat("sv-SE", {
 export const formatDay = (date: ISODate) => capitalize(dayFmt.format(parseISODate(date)))
 export const formatShort = (date: ISODate) => shortFmt.format(parseISODate(date))
 export const formatTime = (iso: string) => timeFmt.format(new Date(iso))
-export const formatSlot = (iso: string) => slotFmt.format(new Date(iso))
+/** v99: "idag 16:00" / "imorgon 07:00" när det stämmer, annars "tors 24 dec. 07:00". */
+export function formatSlot(iso: string, today: ISODate = todayISO()): string {
+  const d = new Date(iso)
+  const diff = Math.round((parseISODate(toISODate(d)).getTime() - parseISODate(today).getTime()) / 86_400_000)
+  if (diff === 0) return `idag ${timeFmt.format(d)}`
+  if (diff === 1) return `imorgon ${timeFmt.format(d)}`
+  return slotFmt.format(d)
+}
 
 /** "idag", "igår", "3 dagar sedan" … för senaste-aktivitet-kolumner. */
 export function relativeDay(date: ISODate, today: ISODate = todayISO()): string {

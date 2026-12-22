@@ -1,6 +1,6 @@
 "use client"
 
-import { Flame, Plus, Target, TrendingDown, TrendingUp } from "lucide-react"
+import { Flame, Plus, Scale, Target, TrendingDown, TrendingUp } from "lucide-react"
 import Link from "next/link"
 import * as React from "react"
 import { toast } from "sonner"
@@ -41,7 +41,7 @@ export function ProgressOverview({ clientId }: { clientId: ID }) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3" data-testid="progress-cards">
-        <StatCard card={fat} icon={TrendingDown} testId="card-fat" />
+        <StatCard card={fat} icon={fat.title === "Viktförändring" ? Scale : TrendingDown} testId="card-fat" />
         <StatCard card={muscle} icon={TrendingUp} testId="card-muscle" />
       </div>
 

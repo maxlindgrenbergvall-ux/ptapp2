@@ -42,11 +42,12 @@ export function progressSummary(goal: GoalProfile | undefined, weightLog: Weight
     const last = sorted.at(-1)
     const delta = first && last ? r1(last.kg - first.kg) : null
     return {
+      // v99: utan mål vet vi inte om upp eller ner är bra – neutral rubrik och färg.
       fat: {
-        title: "Viktnedgång",
+        title: "Viktförändring",
         value: delta === null ? "–" : signed(delta),
         detail: delta === null ? "Logga din vikt för att följa kurvan" : `Sedan första vägningen (${nf(first!.kg)} kg)`,
-        trend: delta === null ? "neutral" : delta < 0 ? "good" : delta > 0 ? "bad" : "neutral",
+        trend: "neutral",
         estimated: false,
       },
       muscle: { title: "Ökad muskelmassa", value: "–", detail: "Välj mål för att se beräknad muskeltillväxt", trend: "neutral", estimated: true },
