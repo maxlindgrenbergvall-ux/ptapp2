@@ -5,6 +5,16 @@ Vad som är nytt i varje version, nyast först. Hur appen sätts upp och fungera
 > Dev Helper-boten (Slack) läser den här filen: en ny rubrik `## Nytt i vNN: …` blir nästa versionsnotis
 > (se `scripts/devhelper/patch-notes.mjs`).
 
+## Nytt i v101: säkerhetsgenomgång, chattbilder och långa historiker
+
+- **Bilder i chatten** går fram igen. Bildfiltret i databasen läste fel fält och nekade alla bilder.
+- **Chattens filer:** har du flera PT:er ser var och en bara filerna i sin egen chatt.
+- **Långa historiker** hämtas i sin helhet. Tidigare klipptes de vid 1 000 rader, så de nyaste meddelandena kunde saknas.
+  Gäller chatt, pass, kalender, kost, vikt och CRM:et.
+- **Säkerhet:** sårbara paket uppdaterade (orsaken till larmen från säkerhetskontrollen), gratismånaden från väntelistan
+  gäller en gång per konto, omdömen får alltid skribentens riktiga förnamn och omdirigeringar kontrolleras hårdare.
+- Migrering att köra: `20261225000000_v101_security.sql`.
+
 ## Nytt i v100: väntelista med 1 månad gratis Coavira+
 
 - **coavira.fit/vantelista:** skriv upp dig med din e-post inför lanseringen. Samma tomte som i julreelen, och han

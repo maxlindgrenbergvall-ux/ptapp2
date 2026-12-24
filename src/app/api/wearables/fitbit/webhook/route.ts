@@ -1,6 +1,6 @@
-import { timingSafeEqual } from "node:crypto"
 import { after, NextResponse, type NextRequest } from "next/server"
 
+import { safeEqual } from "@/lib/slack/auth"
 import { verifyFitbitSignature } from "@/lib/wearables/fitbit"
 import { syncSleep, userForExternalId } from "@/lib/wearables/service"
 
@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
   const verify = request.nextUrl.searchParams.get("verify")
   const expected = process.env.FITBIT_SUBSCRIBER_VERIFY
   // v44: jämförelse i konstant tid (koden ska inte kunna gissas tecken för tecken via svarstiden).
-  const ok = !!expected && !!verify && verify.length === expected.length && timingSafeEqual(Buffer.from(verify), Buffer.from(expected))
+  const ok = !!expected && !!verify && safeEqual(verify, expected)
   return new NextResponse(null, { status: ok ? 204 : 404 })
 }
 

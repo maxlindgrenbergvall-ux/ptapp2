@@ -5,6 +5,7 @@ import { createHash, randomUUID } from "node:crypto"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
 import { scoreLead } from "@/lib/crm/score"
+import { allRows } from "@/lib/supabase/all-rows"
 import { DEFAULT_TEMPLATES } from "@/lib/crm/templates"
 import type { ProspectConfig, ProspectJob, ProspectState, ProspectStatus } from "@/lib/crm/prospect-types"
 import { impliedCompanyForm } from "@/lib/crm/compliance"
@@ -265,7 +266,7 @@ export class SupabaseStore implements CrmStore {
   }
 
   async listLeads() {
-    const { data, error } = await this.db.from("crm_leads").select("*").order("created_at", { ascending: false }).limit(5000)
+    const { data, error } = await allRows((from, to) => this.db.from("crm_leads").select("*").order("created_at", { ascending: false }).order("id").range(from, to))
     this.fail(error)
     return (data ?? []).map(toLead)
   }
@@ -446,9 +447,10 @@ export class SupabaseStore implements CrmStore {
     return count ?? 0
   }
   async listActivities(opts: { leadId?: string; limit?: number } = {}) {
-    let q = this.db.from("crm_activities").select("*").order("occurred_at", { ascending: false }).limit(opts.limit ?? 2000)
-    if (opts.leadId) q = q.eq("lead_id", opts.leadId)
-    const { data, error } = await q
+    const { data, error } = await allRows((from, to) => {
+      const q = this.db.from("crm_activities").select("*").order("occurred_at", { ascending: false }).order("id")
+      return (opts.leadId ? q.eq("lead_id", opts.leadId) : q).range(from, to)
+    }, opts.limit ?? 2000)
     this.fail(error)
     return (data ?? []).map(toActivity)
   }

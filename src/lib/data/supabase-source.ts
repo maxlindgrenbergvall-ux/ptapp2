@@ -2,6 +2,7 @@
  * Supabase som datakälla: laddar allt användaren får se (RLS filtrerar),
  * översätter rader ⇄ domäntyper, skickar köade actions och lyssnar på realtid.
  */
+import { allRows } from "@/lib/supabase/all-rows"
 import type { PostgrestError, RealtimeChannel, SupabaseClient } from "@supabase/supabase-js"
 
 import type { PersistResult } from "@/lib/data/outbox"
@@ -950,15 +951,15 @@ export async function loadRemote(sb: SupabaseClient): Promise<{ me: Me; data: Ap
     sb.from("exercises").select("id, name, muscle_group, equipment, video_url").order("name"),
     // Egna övningar: mina och de jag tränar med (RLS).
     sb.from("custom_exercises").select("*").order("name").limit(1000),
-    sb.from("scheduled_workouts").select("*, set_logs(*)").gte("date", since).order("date"),
-    sb.from("messages").select("*").order("sent_at"),
+    allRows((from, to) => sb.from("scheduled_workouts").select("*, set_logs(*)").gte("date", since).order("date").order("id").range(from, to)),
+    allRows((from, to) => sb.from("messages").select("*").order("sent_at").order("id").range(from, to)),
     // Kalendern: 90 dagar bakåt och allt framåt (RLS: PT:ns egna / klientens egna).
-    sb.from("calendar_events").select("*").gte("end_time", new Date(Date.now() - 90 * 86_400_000).toISOString()).order("start_time"),
+    allRows((from, to) => sb.from("calendar_events").select("*").gte("end_time", new Date(Date.now() - 90 * 86_400_000).toISOString()).order("start_time").order("id").range(from, to)),
     // Klient: aktivt schema + förslag från PT:er hon/han köpt kost av. PT: egna + det som gäller (RLS).
     sb.from("nutrition_plans").select("*").order("updated_at"),
-    sb.from("food_entries").select("*").gte("date", trackerSince).order("created_at"),
-    sb.from("water_logs").select("client_id, date, ml").gte("date", trackerSince),
-    sb.from("sleep_logs").select("*").gte("date", trackerSince).order("date"),
+    allRows((from, to) => sb.from("food_entries").select("*").gte("date", trackerSince).order("created_at").order("id").range(from, to)),
+    allRows((from, to) => sb.from("water_logs").select("client_id, date, ml").gte("date", trackerSince).order("client_id").order("date").range(from, to)),
+    allRows((from, to) => sb.from("sleep_logs").select("*").gte("date", trackerSince).order("date").order("client_id").range(from, to)),
     sb.from("client_exercise_aliases").select("client_id, exercise_id, name"),
     // Senaste 100 aviseringarna (RLS: bara mina).
     sb.from("notifications").select("*").order("created_at", { ascending: false }).limit(100),
@@ -971,9 +972,9 @@ export async function loadRemote(sb: SupabaseClient): Promise<{ me: Me; data: Ap
       ? sb.from("trainer_services").select("*").eq("trainer_id", uid).order("price_sek")
       : sb.from("trainer_services").select("*").eq("active", true).order("price_sek").limit(500),
     // Köp där jag är klient eller PT (RLS). Obetalda kassor visas inte.
-    sb.from("purchases").select("*").neq("status", "cancelled").order("created_at"),
+    allRows((from, to) => sb.from("purchases").select("*").neq("status", "cancelled").order("created_at").order("id").range(from, to)),
     // Mätpunkter (Framsteg): klientens egna, eller PT:ns klienters (RLS).
-    sb.from("progress_entries").select("*").order("date").limit(2000),
+    allRows((from, to) => sb.from("progress_entries").select("*").order("date").order("id").range(from, to)),
     // Egen kod och Coavira Plus (kolumnerna kan bara läsas via my_account) och inbjudningar (RLS: bara mina).
     sb.rpc("my_account"),
     sb.from("referrals").select("*").order("created_at", { ascending: false }).limit(200),
@@ -1016,19 +1017,19 @@ export async function loadRemote(sb: SupabaseClient): Promise<{ me: Me; data: Ap
         .select("*, client:profiles!coaching_relationships_client_id_fkey(full_name, interests, focus, avatar_url)")
         .eq("trainer_id", uid)
         .neq("status", "ended"),
-      sb.from("weight_entries").select("client_id, date, kg").gte("date", since).order("date"),
+      allRows((from, to) => sb.from("weight_entries").select("client_id, date, kg").gte("date", since).order("date").order("client_id").range(from, to)),
       sb.from("workout_templates").select("*").eq("trainer_id", uid).order("name"),
       sb.from("availability_rules").select("*").eq("trainer_id", uid),
       sb.from("recipes").select("*").eq("trainer_id", uid).order("name"),
       // Klienternas avbockade måltider – PT:n ser samma "Dagens kost" som klienten (RLS).
-      sb.from("meal_checks").select("client_id, date, meal_id").gte("date", addDays(todayISO(), -30)),
+      allRows((from, to) => sb.from("meal_checks").select("client_id, date, meal_id").gte("date", addDays(todayISO(), -30)).order("client_id").order("date").order("meal_id").range(from, to)),
       // PT:ns koder till befintliga klienter (RLS: bara egna).
       sb.from("pt_invites").select("*").order("created_at", { ascending: false }).limit(200),
       // Klienternas mål och kalorimål (v30, RLS: bara aktiva klienter). Saknas tabellen blir listan tom.
       sb.from("client_goals").select("*"),
       // Klienternas aktiviteter (v32, RLS). Saknas tabellerna blir listorna tomma.
       sb.from("activity_logs").select("*").gte("date", addDays(todayISO(), -60)).order("started_at", { ascending: false }).limit(500),
-      sb.from("activity_days").select("*").gte("date", addDays(todayISO(), -60)),
+      allRows((from, to) => sb.from("activity_days").select("*").gte("date", addDays(todayISO(), -60)).order("client_id").order("date").order("source").range(from, to)),
       // Klienternas aktiva scheman (v43, RLS). Saknas tabellen blir listan tom.
       sb.from("client_splits").select("*"),
     ])
@@ -1087,7 +1088,7 @@ export async function loadRemote(sb: SupabaseClient): Promise<{ me: Me; data: Ap
   const [trainers, rels, weights, meals, wearables, products, cart, recipes, favorites, templates, goals, activities, activityDays, splits] = await Promise.all([
     sb.from("trainers").select(trainerSelect),
     sb.from("coaching_relationships").select("*").eq("client_id", uid).neq("status", "ended").order("created_at", { ascending: false }),
-    sb.from("weight_entries").select("date, kg").eq("client_id", uid).order("date"),
+    allRows((from, to) => sb.from("weight_entries").select("date, kg").eq("client_id", uid).order("date").range(from, to)),
     sb.from("meal_checks").select("date, meal_id").eq("client_id", uid).gte("date", addDays(todayISO(), -30)),
     sb.from("wearable_connections").select("provider, status, connected_at, last_synced_at, last_error"),
     sb.from("food_products").select("*").eq("source", "custom").order("updated_at", { ascending: false }).limit(200),

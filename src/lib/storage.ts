@@ -164,11 +164,20 @@ export function useFileUrl(ref: string | undefined): string | null | "error" {
   React.useEffect(() => {
     if (!ref || direct) return
     let cancelled = false
-    resolve(ref)
-      .then((url) => !cancelled && setState({ ref, url }))
-      .catch(() => !cancelled && setState({ ref, url: "error" }))
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // Filen i ett nyss skickat meddelande går att läsa först när meddelandet är sparat (v101) – försök igen.
+    const load = (retries: number[]) =>
+      resolve(ref)
+        .then((url) => !cancelled && setState({ ref, url }))
+        .catch(() => {
+          if (cancelled) return
+          if (retries.length) timer = setTimeout(() => load(retries.slice(1)), retries[0])
+          else setState({ ref, url: "error" })
+        })
+    void load([1000, 3000, 6000])
     return () => {
       cancelled = true
+      clearTimeout(timer)
     }
   }, [ref, direct])
   if (direct) return direct

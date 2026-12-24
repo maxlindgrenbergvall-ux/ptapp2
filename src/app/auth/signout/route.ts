@@ -11,7 +11,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server"
  */
 export async function POST(request: NextRequest) {
   const origin = request.headers.get("origin")
-  if (origin && new URL(origin).host !== (request.headers.get("host") ?? request.nextUrl.host)) {
+  // "null" (t.ex. en sandlådad iframe) är ingen giltig adress och räknas som främmande.
+  if (origin && (!URL.canParse(origin) || new URL(origin).host !== (request.headers.get("host") ?? request.nextUrl.host))) {
     return NextResponse.json({ error: "Otillåtet ursprung" }, { status: 403 })
   }
   if (isSupabaseEnabled) await (await createSupabaseServerClient()).auth.signOut()

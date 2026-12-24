@@ -15,5 +15,6 @@ export function authCallbackUrl(next: string = DASHBOARD_PATH) {
 
 /** Bara interna sökvägar, så att länkar inte kan användas för öppen omdirigering. */
 export function safeNext(next: string | null | undefined) {
-  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : DASHBOARD_PATH
+  // Webbläsare tar bort tabbar och radbrytningar ur adresser: "/\t/evil.se" blir "//evil.se".
+  return next && /^\/(?![/\\])/.test(next) && !/[\u0000-\u001f]/.test(next) ? next : DASHBOARD_PATH
 }
