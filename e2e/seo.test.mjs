@@ -75,8 +75,8 @@ check((html.match(/property="og:image"/g) ?? []).length === 1, "bara en delnings
   const sitemap = await sm.text()
   check(sitemap.startsWith('<?xml version="1.0" encoding="UTF-8"?>') && sitemap.includes('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'), "sitemap enligt sitemaps.org")
   const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
-  check(JSON.stringify(locs) === JSON.stringify(["https://coavira.fit", "https://coavira.fit/support", "https://coavira.fit/integritet", "https://coavira.fit/villkor"]), `sitemap: ${locs.join(", ")}`)
-  check((sitemap.match(/<lastmod>/g) ?? []).length === 4, "sitemap har lastmod")
+  check(JSON.stringify(locs) === JSON.stringify(["https://coavira.fit", "https://coavira.fit/vantelista", "https://coavira.fit/support", "https://coavira.fit/integritet", "https://coavira.fit/villkor"]), `sitemap: ${locs.join(", ")}`)
+  check((sitemap.match(/<lastmod>/g) ?? []).length === 5, "sitemap har lastmod")
 }
 
 // ---------------------------------------------------------------- GA4 ---

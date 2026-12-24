@@ -82,7 +82,7 @@ const SUITES = {
       "v59-delad-passbyggare", "v60-videoguide", "v63-vikt", "v65-communityregler", "v67-kost-smooth",
       "v68-traning-smooth", "v69-meny-tangentbord", "v70-laddningsskarm", "v73-passtimer-ljud",
       "v75-friskvard", "v76-pt-onboarding", "v81-aktivering", "v87-budget-mobil",
-      "v88-start-roller", "v89-mal-kost-layout", "v93-hyrox", "v94-hemskarm", "v95-extern-kalender", "v96-kvalitet", "v96-a11y",
+      "v88-start-roller", "v89-mal-kost-layout", "v93-hyrox", "v94-hemskarm", "v95-extern-kalender", "v96-kvalitet", "v96-a11y", "v100-vantelista",
     ],
   },
   crm: {

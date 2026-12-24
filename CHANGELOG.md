@@ -5,6 +5,15 @@ Vad som är nytt i varje version, nyast först. Hur appen sätts upp och fungera
 > Dev Helper-boten (Slack) läser den här filen: en ny rubrik `## Nytt i vNN: …` blir nästa versionsnotis
 > (se `scripts/devhelper/patch-notes.mjs`).
 
+## Nytt i v100: väntelista med 1 månad gratis Coavira+
+
+- **coavira.fit/vantelista:** skriv upp dig med din e-post inför lanseringen. Samma tomte som i julreelen, och han
+  lyfter hantlarna när du kommit med på listan.
+- **Gratismånaden läggs in av sig själv** när du skapar ett konto med samma e-post. Inget kort, ingen förnyelse.
+- **Admin → Väntelista:** antal, källa (t.ex. Instagram), sök, export till CSV och ta bort. Inga mejl skickas automatiskt.
+- **Integritetspolicyn** beskriver vad väntelistan sparar.
+- Migrering att köra: `20261224000000_v100_waitlist.sql`.
+
 ## Nytt i v99: tydligare framsteg, "idag" och "imorgon" i tider och inga återvändsgränder
 
 - **Framsteg:** utan valt mål heter viktkortet *Viktförändring* och visas neutralt, med en våg som ikon.

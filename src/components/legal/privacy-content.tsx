@@ -34,6 +34,13 @@ export function PrivacyContent() {
         du loggade in, så att du möts av &quot;Välkommen tillbaka&quot; nästa gång (inga lösenord eller nycklar). Det tas bort
         med &quot;Byt konto&quot; eller när du raderar kontot.
       </p>
+      <p id="vantelista" className="scroll-mt-24">
+        <strong className="text-foreground">Väntelistan:</strong> om du skriver upp dig på coavira.fit/vantelista sparar vi din
+        e-post, när du skrev upp dig och vilken sida du kom ifrån. Vi använder adressen för att mejla dig om lanseringen och
+        för att ge dig gratismånaden när du skapar ett konto, med stöd av ditt samtycke. Vi delar den inte med annonsörer. Du
+        kan när som helst återkalla samtycket genom att mejla {BRAND.contactEmail}, så tar vi bort dig. Raderar du ditt konto
+        försvinner du också från listan.
+      </p>
       <p>
         <strong className="text-foreground">Dina rättigheter:</strong> du kan ladda ner all din data och radera ditt konto
         i appen under Coavira-loggan → Min data och sekretess. Radering tar bort all data om dig permanent.

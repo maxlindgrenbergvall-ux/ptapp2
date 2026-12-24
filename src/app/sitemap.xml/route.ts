@@ -7,6 +7,7 @@ type ChangeFrequency = "always" | "hourly" | "daily" | "weekly" | "monthly" | "y
 /** Publika sidor på coavira.fit: landningssidan och det App Store/Google Play kräver. */
 const PAGES: { path: string; changefreq: ChangeFrequency; priority: number }[] = [
   { path: "/", changefreq: "weekly", priority: 1 },
+  { path: "/vantelista", changefreq: "weekly", priority: 0.8 },
   { path: "/support", changefreq: "monthly", priority: 0.6 },
   { path: "/integritet", changefreq: "yearly", priority: 0.4 },
   { path: "/villkor", changefreq: "yearly", priority: 0.4 },

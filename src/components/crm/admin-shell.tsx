@@ -1,6 +1,6 @@
 "use client"
 
-import { Bug, Flag, HeartPulse, LineChart, LogOut, ShieldX, Users } from "lucide-react"
+import { Bug, Flag, HeartPulse, LineChart, ListChecks, LogOut, ShieldX, Users } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import * as React from "react"
@@ -38,6 +38,7 @@ export function AdminShell({ demo, children }: { demo: boolean; children: React.
             {[
               { href: "/admin/analytics", label: "Statistik", Icon: LineChart },
               { href: "/admin/leads", label: "Leads", Icon: Users },
+              { href: "/admin/vantelista", label: "Väntelista", Icon: ListChecks },
               { href: "/admin/moderering", label: "Moderering", Icon: Flag },
               { href: "/admin/friskvard", label: "Friskvård", Icon: HeartPulse },
               { href: "/admin/fel", label: "Fel", Icon: Bug },

@@ -37,7 +37,7 @@ for (const host of ["coavira.fit", "www.coavira.fit"]) {
   check(r.status === 200 && r.body.includes('data-store="ios"') && r.body.includes("hero-title"), `${host}/ visar landningssidan (${r.status})`)
   check(!/noindex/.test(r.robots), `${host}/ får indexeras`)
 }
-for (const p of ["/support", "/integritet", "/villkor", "/robots.txt", "/sitemap.xml"]) {
+for (const p of ["/vantelista", "/support", "/integritet", "/villkor", "/robots.txt", "/sitemap.xml"]) {
   const r = await get("coavira.fit", p)
   check(r.status === 200, `coavira.fit${p} → 200 (${r.status})`)
 }
