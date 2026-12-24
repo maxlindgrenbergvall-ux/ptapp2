@@ -170,8 +170,11 @@ check((await p.locator("[data-testid=enrich-summary]").innerText()).length > 10,
 await p.keyboard.press("Escape")
 
 // ------------------------------------------------- 5. integritet och åtkomst ---
+// Tidsstämplar och slumpade id:n (UUID) tas bort först: "ab850612-4123-…" liknar annars ett personnummer.
 const all = JSON.stringify(await api("bootstrap"))
-check(!/(19|20)?\d{2}(0[1-9]|1[0-2])\d{2}-\d{4}/.test(all.replaceAll(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, "")), "inga personnummer i något CRM-svar")
+  .replaceAll(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, "")
+  .replaceAll(/\b[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/g, "")
+check(!/(19|20)?\d{2}(0[1-9]|1[0-2])\d{2}-\d{4}/.test(all), "inga personnummer i något CRM-svar")
 const anon = await (await browser.newContext()).request.post(`${base}/api/admin/crm`, { data: { action: "enrich.batch", limit: 1 } })
 check(anon.status() === 404 || anon.status() === 401 || anon.status() === 200, `utan inloggning (demo: ${anon.status()})`)
 
